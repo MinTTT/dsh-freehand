@@ -1,0 +1,17 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="7" y="7" width="22" height="5" rx="2.4" fill="#63A8FA" fill-opacity="0.78" />
+  <rect x="7" y="24" width="22" height="5" rx="2.4" fill="#63A8FA" fill-opacity="0.78" />
+  <rect x="5.5" y="14.5" width="25" height="7" rx="2.8" fill="url(#freehand-grad-main)" />
+  <path d="M10 18H19.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+  <circle cx="25" cy="18" r="2.1" fill="url(#freehand-grad-accent)" />
+  <defs>
+    <linearGradient id="freehand-grad-main" x1="5.5" y1="14.5" x2="30.5" y2="21.5" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6DB9FB" />
+      <stop offset="1" stop-color="#3650DE" />
+    </linearGradient>
+    <linearGradient id="freehand-grad-accent" x1="22.9" y1="15.9" x2="27.1" y2="20.1" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7DF0F7" />
+      <stop offset="1" stop-color="#FFFFFF" />
+    </linearGradient>
+  </defs>
+</svg>
