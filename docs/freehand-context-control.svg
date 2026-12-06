@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="910" viewBox="0 0 1280 910" role="img" aria-label="Context control">
+<defs>
+<marker id="arrow-34876F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#34876F"/></marker>
+<marker id="arrow-547385" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#547385"/></marker>
+<marker id="arrow-A47832" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A47832"/></marker>
+</defs>
+<rect width="1280" height="910" fill="#FFFFFF"/>
+<polyline points="245.0,194.0 301.0,194.0" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-547385)"/>
+<polyline points="632.0,194.0 699.0,194.0" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-547385)"/>
+<polyline points="245.0,324.5 301.0,324.5" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-547385)"/>
+<polyline points="632.0,324.5 699.0,324.5" fill="none" stroke="#34876F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34876F)"/>
+<polyline points="466.5,381.0 466.5,412.0" fill="none" stroke="#A47832" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arrow-A47832)"/>
+<polyline points="245.0,551.5 301.0,551.5" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-547385)"/>
+<polyline points="632.0,551.5 699.0,551.5" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-547385)"/>
+<polyline points="420.0,786.5 465.0,786.5" fill="none" stroke="#34876F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-34876F)"/>
+<polyline points="829.0,786.5 875.0,786.5" fill="none" stroke="#547385" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arrow-547385)"/>
+<text x="44.0" y="71.0" font-family="Arial" font-size="40" font-weight="700" fill="#17354A" text-anchor="start">How context control works</text>
+<text x="46.0" y="110.8" font-family="Arial" font-size="18" fill="#415E70" text-anchor="start">The working surface orders messages for the next request. The session log keeps original events accessible by sequence ID.</text>
+<rect x="44.0" y="151.0" width="201.0" height="86.0" rx="12" fill="#E3F5EF" stroke="#64A992" stroke-width="1.5"/>
+<text x="59.0" y="189.7" font-family="Arial" font-size="19" font-weight="700" fill="#104C40">list</text>
+<text x="59.0" y="213.5" font-family="Arial" font-size="15" fill="#235749">Inspect working memory.</text>
+<rect x="301.0" y="151.0" width="331.0" height="86.0" rx="12" fill="#F1F5F8" stroke="#A5B8C6" stroke-width="1.5"/>
+<text x="316.0" y="180.3" font-family="Arial" font-size="19" font-weight="700" fill="#19364A">Inspect the surface</text>
+<text x="316.0" y="204.2" font-family="Arial" font-size="15" fill="#344F60">Measure each item and identify</text>
+<text x="316.0" y="222.9" font-family="Arial" font-size="15" fill="#344F60">protected messages and balanced spans.</text>
+<rect x="699.0" y="151.0" width="537.0" height="86.0" rx="12" fill="#FFFFFF" stroke="#B5C3CD" stroke-width="1.5"/>
+<text x="714.0" y="180.3" font-family="Arial" font-size="19" font-weight="700" fill="#264354">Return selectable spans</text>
+<text x="714.0" y="204.2" font-family="Arial" font-size="15" fill="#476272">Show previews, sequence IDs and token estimates so the model</text>
+<text x="714.0" y="222.9" font-family="Arial" font-size="15" fill="#476272">can choose a complete exchange.</text>
+<rect x="44.0" y="268.0" width="201.0" height="113.0" rx="12" fill="#E3F5EF" stroke="#64A992" stroke-width="1.5"/>
+<text x="59.0" y="310.9" font-family="Arial" font-size="19" font-weight="700" fill="#104C40">replace</text>
+<text x="59.0" y="334.7" font-family="Arial" font-size="15" fill="#235749">Supply start, end and</text>
+<text x="59.0" y="353.4" font-family="Arial" font-size="15" fill="#235749">a model-authored note.</text>
+<rect x="301.0" y="268.0" width="331.0" height="113.0" rx="12" fill="#F1F5F8" stroke="#A5B8C6" stroke-width="1.5"/>
+<text x="316.0" y="301.5" font-family="Arial" font-size="19" font-weight="700" fill="#19364A">Validate the live span</text>
+<text x="316.0" y="325.3" font-family="Arial" font-size="15" fill="#344F60">Check surface order, protected messages,</text>
+<text x="316.0" y="344.0" font-family="Arial" font-size="15" fill="#344F60">tool pairing, turn and lock state. Require</text>
+<text x="316.0" y="362.8" font-family="Arial" font-size="15" fill="#344F60">a smaller note, including its framing.</text>
+<rect x="699.0" y="268.0" width="537.0" height="113.0" rx="12" fill="#17354A" stroke="#17354A" stroke-width="1.5"/>
+<text x="714.0" y="310.9" font-family="Arial" font-size="19" font-weight="700" fill="#FFFFFF">Append a checkpoint to the log</text>
+<text x="714.0" y="334.7" font-family="Arial" font-size="15" fill="#E1EEF5">Write start → summary → checkpoint → end. Record the exact</text>
+<text x="714.0" y="353.4" font-family="Arial" font-size="15" fill="#E1EEF5">shadowed IDs. The checkpoint takes their place on the surface.</text>
+<text x="666.0" y="307.6" font-family="Arial" font-size="13" fill="#235749" text-anchor="middle">Valid</text>
+<rect x="301.0" y="412.0" width="587.0" height="65.0" rx="12" fill="#FFF3DF" stroke="#D4A359" stroke-width="1.5"/>
+<text x="316.0" y="439.4" font-family="Arial" font-size="17" font-weight="700" fill="#654313">Return a validation error</text>
+<text x="316.0" y="462.8" font-family="Arial" font-size="15" fill="#684C22">The model can inspect the surface again or revise its note.</text>
+<text x="475.0" y="401.1" font-family="Arial" font-size="13" fill="#775020" text-anchor="start">Invalid</text>
+<rect x="44.0" y="506.0" width="201.0" height="91.0" rx="12" fill="#E3F5EF" stroke="#64A992" stroke-width="1.5"/>
+<text x="59.0" y="537.9" font-family="Arial" font-size="19" font-weight="700" fill="#104C40">read</text>
+<text x="59.0" y="561.6" font-family="Arial" font-size="15" fill="#235749">Supply a sequence ID</text>
+<text x="59.0" y="580.4" font-family="Arial" font-size="15" fill="#235749">and optional slice.</text>
+<rect x="301.0" y="506.0" width="331.0" height="91.0" rx="12" fill="#F1F5F8" stroke="#A5B8C6" stroke-width="1.5"/>
+<text x="316.0" y="537.9" font-family="Arial" font-size="19" font-weight="700" fill="#19364A">Read the session log</text>
+<text x="316.0" y="561.6" font-family="Arial" font-size="15" fill="#344F60">Fetch the original event by ID and</text>
+<text x="316.0" y="580.4" font-family="Arial" font-size="15" fill="#344F60">trace its replacement history.</text>
+<rect x="699.0" y="506.0" width="537.0" height="91.0" rx="12" fill="#FFFFFF" stroke="#B5C3CD" stroke-width="1.5"/>
+<text x="714.0" y="537.9" font-family="Arial" font-size="19" font-weight="700" fill="#264354">Return the requested excerpt</text>
+<text x="714.0" y="561.6" font-family="Arial" font-size="15" fill="#476272">The tool result carries the rendered text, its surface status</text>
+<text x="714.0" y="580.4" font-family="Arial" font-size="15" fill="#476272">and, when available, the replacing checkpoint ID.</text>
+<text x="44.0" y="661.2" font-family="Arial" font-size="25" font-weight="700" fill="#17354A" text-anchor="start">One replacement from this session</text>
+<text x="45.0" y="695.1" font-family="Arial" font-size="16" fill="#415E70" text-anchor="start">The selected span contained one assistant message with four tool calls, followed by the four shell results.</text>
+<rect x="44.0" y="734.0" width="376.0" height="105.0" rx="12" fill="#F1F5F8" stroke="#A5B8C6" stroke-width="1.5"/>
+<text x="59.0" y="772.0" font-family="Arial" font-size="17" font-weight="700" fill="#19364A">Surface before</text>
+<text x="59.0" y="795.4" font-family="Arial" font-size="15" fill="#344F60">24 · calls     26 · result     28 · result</text>
+<text x="59.0" y="814.2" font-family="Arial" font-size="15" fill="#344F60">30 · result     32 · result     (~24,433 tokens)</text>
+<rect x="465.0" y="734.0" width="364.0" height="105.0" rx="12" fill="#E3F5EF" stroke="#64A992" stroke-width="1.5"/>
+<text x="480.0" y="772.0" font-family="Arial" font-size="17" font-weight="700" fill="#104C40">Surface after</text>
+<text x="480.0" y="795.4" font-family="Arial" font-size="15" fill="#235749">44 · model-authored note (~325 tokens)</text>
+<text x="480.0" y="814.2" font-family="Arial" font-size="15" fill="#235749">Occupies the position formerly held by 24.</text>
+<rect x="875.0" y="734.0" width="361.0" height="105.0" rx="12" fill="#FFFFFF" stroke="#B5C3CD" stroke-width="1.5"/>
+<text x="890.0" y="772.0" font-family="Arial" font-size="17" font-weight="700" fill="#264354">Later read(28)</text>
+<text x="890.0" y="795.4" font-family="Arial" font-size="15" fill="#476272">Returned 2,700 characters of result 28.</text>
+<text x="890.0" y="814.2" font-family="Arial" font-size="15" fill="#476272">The read identified 44 as its replacement.</text>
+</svg>

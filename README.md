@@ -1,5 +1,7 @@
 # `@local/dsh-freehand` — Freehand Prototype for DeepSeek Harness
 
+**English** | [简体中文](./README.zh-CN.md)
+
 An opt-in DeepSeek Harness (DSH) bundle implementing a prototype of [Microsoft FreeHand](https://github.com/microsoft/FreeHand)'s core architecture: a minimal shell-first agent preset paired with **model-controlled working memory**.
 
 ## What it provides
@@ -17,6 +19,14 @@ Sessions on the `freehand` preset run with:
 4. **Freehand compaction backend** (`@local/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with `auto: false` so background compaction never rewrites history behind the model's back, while keeping `/compact` available if explicitly invoked by the user.
 5. **Compact status meter**: appends a one-line context meter (`[freehand] context ~X / Y tokens (Z%) | N surface items`) to shell tool results so the model sees memory growth as it works.
 
+## Workflow
+
+Editable source: [`docs/freehand-workflow.drawio`](./docs/freehand-workflow.drawio). The first page shows the agent loop; the second shows how `context` edits the working surface while the session log keeps originals addressable by `seq`.
+
+![Freehand agent loop](./docs/freehand-agent-loop.svg)
+
+![Freehand context control](./docs/freehand-context-control.svg)
+
 ## Guardrails and limitations
 
 - Only completed, tool-pairing-balanced spans can be replaced; `system/message`, `developer/message`, the current turn's active human request, and the currently executing step are protected.
@@ -26,13 +36,44 @@ Sessions on the `freehand` preset run with:
 
 ## Verification
 
-Run the automated end-to-end suite against the installed DSH runtime:
+### Live model comparison
+
+Freehand used **66% fewer total input tokens than Standard** on two synthetic incident logs. Most of that reduction was already present with Freehand retaining the full history. Within Freehand, letting the model edit history saved a further **3.3% of total input** and took **49% longer**. All three conditions answered all eight questions correctly.
+
+The trial used six fresh, read-only sessions on the `magpie / group/never-stuck` route. Each condition ran once per log, saw all 287 rows, and answered the same four questions for that log. The table sums the two sessions per condition. Total input includes cache reads. Active time sums the recorded turn durations.
+
+| Condition | Correct | Model calls | Tool calls | Total input tokens | Uncached input tokens | Output tokens | Active time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Standard | 8/8 | 17 | 9 | 536,803 | 58,467 | 573 | 68.0 s |
+| Freehand, instructed to retain history | 8/8 | 14 | 6 | 189,006 | 24,782 | 692 | 53.7 s |
+| Freehand, model chooses when to edit | 8/8 | 20 | 13 | 182,760 | 28,392 | 1,378 | 79.9 s |
+
+- **Preset overhead.** Before reading a log, Standard’s first request used 23,711 tokens and advertised 97 tools. Freehand’s editing run started at 6,665 tokens with two tools. The presets also differed in their prompts and runtime context.
+- **What the model kept.** In both editing runs, the model replaced the log with a note recording the three errors and a reference to the source. The next request shrank from 14,798 to 7,546 tokens on one log and from 14,783 to 7,534 on the other.
+- **What the edit cost.** Listing history and writing the note took two extra model calls per log. Both editing runs also reread the log through PowerShell for the final audit question. Across the two logs, editing saved 6,246 total input tokens but used 3,610 more uncached input tokens and 686 more output tokens. Provider pricing determines what that mix costs. The break-even point for longer coding sessions remains open.
+
+The trial results and per-condition totals are recorded in turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110`.
+
+### Automated integration tests
+
+**6/6 tests passed** against DSH `0.2.2-rc.5` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
 ```
 
-Run the scripted A/B comparison (same task with and without context replacement):
+### Scripted A/B comparison
+
+Both runs receive the same simulated log of 81 failing suites. The baseline keeps it in history. Freehand spends three extra calls listing history, replacing the log with a note, and reading back one detail. The script estimates tokens from request size and simulates prefix-cache reuse. Weighted input counts each uncached token at 1× and each cache-read token at 0.1×.
+
+| Follow-up steps | History | Model calls | Total input tokens | Uncached input tokens | Weighted input |
+|---:|---|---:|---:|---:|---:|
+| 4 | Retained | 6 | 25,286 | 5,266 | 7,268 |
+| 4 | Edited | 9 | 20,530 | 6,966 | 8,322 |
+| 16 | Retained | 18 | 97,728 | 6,686 | 15,790 |
+| 16 | Edited | 21 | 54,730 | 8,580 | 13,195 |
+
+At four follow-up steps, editing lowered total input but raised weighted input by 14.5% because the edit interrupted prefix reuse and added model calls. At 16 steps, enough requests reused the shorter history to reduce total input by 44.0% and weighted input by 16.4% under the same cache assumption.
 
 ```pwsh
 node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs

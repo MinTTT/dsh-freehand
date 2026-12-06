@@ -1,0 +1,78 @@
+# `@local/dsh-freehand` — 适用于 DeepSeek Harness 的 Freehand 原型
+
+[English](./README.md) | **简体中文**
+
+Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsoft FreeHand 的核心设计：模型通过 Shell 执行任务，并**自主管理工作记忆**，决定哪些历史记录需要保留、哪些可以压缩成笔记。[Microsoft FreeHand 项目](https://github.com/microsoft/FreeHand)
+
+## 功能
+
+安装插件包后，即可选用 **Freehand** Agent 预设（ID 为 `freehand`）。DSH 自带的 `standard`、`ptc`、`minimal` 和 `cordis` 预设仍可照常使用。
+
+1. **简短的系统提示词**。`@deepseek-ai/dsh-persona` 使用 `complete: true` 和 `includeRuntimeContext: false`，用约 155 个英文单词说明模型如何执行任务和管理工作记忆。
+2. **一个 Shell 工具**。Windows 使用 `pwsh`（`@deepseek-ai/dsh-tool-pwsh`），POSIX 系统使用 `bash`（`@deepseek-ai/dsh-tool-bash`）。Shell 命令不会自动转为后台任务，预设也会屏蔽继承的全局工具。
+3. **一个 `context` 工具**。`@local/dsh-freehand` 提供三种操作。
+   - `context(action="list")` 列出当前上下文中的条目，显示事件序号 `seq`、角色或类型、预估 token 数、保护状态和内容预览，同时标出可完整替换的区间及当前上下文用量。
+   - `context(action="replace", start=<seq>, end=<seq>, note="...")` 用模型写的简短笔记替换一段已完成的历史记录。区间内的工具调用与结果必须完整配对。DSH 依次写入 `compaction/start`、`compaction/summary`、带有 `surfaceOp: { op: 'replace', startSeq, endSeq }` 的 `user/message` 和 `compaction/end`。下一次模型请求只携带这段记录的笔记，完整原文仍可用于回放、Web 界面展示、会话恢复和分叉。
+   - `context(action="read", seq=<seq>, offset=..., limit=...)` 按序号和范围读取当前会话中任一事件的原文片段，包括已被笔记替换的内容。
+4. **上下文压缩后端**。`@local/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。`auto: false` 关闭后台自动压缩，用户仍可手动执行 `/compact`。
+5. **上下文用量提示**。Shell 输出会附带一行用量信息，让模型看到本次操作后上下文占用了多少空间，例如 `[freehand] context ~X / Y tokens (Z%) | N surface items`。
+
+## 工作流程
+
+可编辑源文件：[`docs/freehand-workflow.drawio`](./docs/freehand-workflow.drawio)。第一页展示 Agent 循环；第二页展示 `context` 如何编辑工作上下文，同时会话日志仍按 `seq` 保留可回读的原始事件。
+
+![Freehand agent loop](./docs/freehand-agent-loop.svg)
+
+![Freehand context control](./docs/freehand-context-control.svg)
+
+## 保护机制与限制
+
+- 只有已完成且工具调用与结果完整配对的区间才能替换。`system/message`、`developer/message`、当前轮次中的用户请求以及正在执行的步骤均受保护。
+- 替换后的预估 token 数必须少于原区间，计算时也计入笔记的封装开销。若不满足条件，工具会拒绝替换，保留原有上下文。
+- 编辑较早的历史记录会让服务提供方的 KV 前缀缓存从第一条被替换的消息起失效。每一步都压缩一个小片段可能反而增加开销。在探索阶段产生大量冗余输出后，或在一个工作阶段结束时，集中压缩更有价值。
+- `context(action="read")` 只能读取发起调用的会话。
+
+## 验证结果
+
+### 真实模型对比
+
+在两份合成故障日志上，Freehand 允许模型编辑历史时，**总输入 token 数比 Standard 少 66%**。即使保留完整历史，Freehand 也已获得其中的大部分降幅。在同一 Freehand 预设下，与保留历史相比，允许模型编辑使**总输入再减少 3.3%，耗时增加 49%**。三组均答对了全部 8 道题。
+
+试验在 `magpie / group/never-stuck` 模型路由上新建了六个只读会话。每组分别对两份日志各运行一次，每次都读取完整的 287 行，并回答针对该日志的同一组四道题。下表按组合计两个会话的数据。总输入包括从缓存读取的 token，耗时为各轮实际运行时间之和。
+
+| 试验条件 | 答对题数 | 模型调用次数 | 工具调用次数 | 总输入 token | 未缓存输入 token | 输出 token | 耗时 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Standard | 8/8 | 17 | 9 | 536,803 | 58,467 | 573 | 68.0 秒 |
+| Freehand，要求保留历史 | 8/8 | 14 | 6 | 189,006 | 24,782 | 692 | 53.7 秒 |
+| Freehand，模型自行决定何时编辑 | 8/8 | 20 | 13 | 182,760 | 28,392 | 1,378 | 79.9 秒 |
+
+- **预设本身的开销**。读取日志前，Standard 的首次请求就包含 23,711 个 token，向模型提供了 97 个工具。Freehand 编辑组的首次请求包含 6,665 个 token，只提供两个工具。两个预设的提示词和运行时上下文也有差异。
+- **模型保留了什么**。在两次允许编辑的会话中，模型都把日志整理成一条笔记，记下三条错误及原始日志的位置。替换后，下一次请求的输入量在一份日志上从 14,798 降至 7,546 个 token，在另一份上从 14,783 降至 7,534 个。
+- **编辑的代价**。每份日志都多用了两次模型调用，分别用于列出历史和写入笔记。回答最后一道核查题时，两个编辑会话还都通过 PowerShell 重读了日志。合计来看，编辑节省了 6,246 个总输入 token，却多用了 3,610 个未缓存输入 token 和 686 个输出 token。实际费用取决于服务提供方的计价方式。对于更长的编程会话，编辑节省的开销何时能抵消额外调用，仍有待验证。
+
+各组试验结果与汇总数据见 DSH 会话 `session-57ab1187-1dca-469f-9c57-13585d28f110` 的第 7 轮。
+
+### 自动化集成测试
+
+在 DSH `0.2.2-rc.5` 上使用脚本驱动的模型适配器运行，**6 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
+
+```pwsh
+node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
+```
+
+### 脚本化 A/B 对比
+
+两组使用同一份模拟日志，其中有 81 个测试套件失败。基线组保留完整日志。Freehand 组额外调用模型三次，分别列出历史、用笔记替换日志、回读一处细节。脚本根据请求大小估算 token 数，并模拟前缀缓存复用。计算加权输入量时，每个未缓存输入 token 的权重为 1，每个从缓存读取的 token 的权重为 0.1。
+
+| 后续步数 | 历史记录处理方式 | 模型调用次数 | 总输入 token | 未缓存输入 token | 加权输入量 |
+|---:|---|---:|---:|---:|---:|
+| 4 | 保留 | 6 | 25,286 | 5,266 | 7,268 |
+| 4 | 编辑 | 9 | 20,530 | 6,966 | 8,322 |
+| 16 | 保留 | 18 | 97,728 | 6,686 | 15,790 |
+| 16 | 编辑 | 21 | 54,730 | 8,580 | 13,195 |
+
+后续只有 4 步时，编辑虽然减少了总输入，但中断了部分前缀缓存的复用，还增加了模型调用，使加权输入量上升 14.5%。后续有 16 步时，更多请求受益于缩短的历史记录。在相同的缓存权重下，总输入减少了 44.0%，加权输入量减少了 16.4%。
+
+```pwsh
+node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs
+```

@@ -1,0 +1,187 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" pages="2">
+  <diagram id="freehand-loop" name="Agent loop">
+    <mxGraphModel dx="1280" dy="620" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="620" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="The Freehand agent loop" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=40;fontColor=#17354A;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="30" width="1192" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Each model request uses the current working surface. The model can call a tool or finish the turn." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=18;fontColor=#415E70;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="46" y="89" width="1188" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="request" value="&lt;span style=&quot;font-size:19px;color:#264354&quot;&gt;&lt;b&gt;User request&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#476272&quot;&gt;Start a turn.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFFFFF;strokeColor=#B5C3CD;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="44" y="177" width="188" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="build" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Build the request&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Load messages in working&lt;br&gt;surface order.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="293" y="177" width="263" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="model" value="&lt;span style=&quot;font-size:19px;color:#FFFFFF&quot;&gt;&lt;b&gt;Choose an action&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#E1EEF5&quot;&gt;The model reads the request.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#17354A;strokeColor=#17354A;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="661" y="177" width="264" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="reply" value="&lt;span style=&quot;font-size:19px;color:#264354&quot;&gt;&lt;b&gt;Reply to the user&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#476272&quot;&gt;Return the verified result.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFFFFF;strokeColor=#B5C3CD;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1035" y="177" width="201" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="shell" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Run a shell command&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Work in the workspace using&lt;br&gt;PowerShell or Bash.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="460" y="352" width="279" height="97" as="geometry" />
+        </mxCell>
+        <object id="context" label="&lt;span style=&quot;font-size:19px;color:#104C40&quot;&gt;&lt;b&gt;Call the context tool&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#235749&quot;&gt;List spans, replace a span,&lt;br&gt;or read an original event.&lt;/div&gt;" link="data:page/id,freehand-context">
+          <mxCell style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#E3F5EF;strokeColor=#64A992;strokeWidth=1.5;" vertex="1" parent="1">
+            <mxGeometry x="850" y="352" width="297" height="97" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="record" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Record the tool result&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Append the output, receipt,&lt;br&gt;excerpt, or error to the session.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="657" y="505" width="314" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="start-turn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="request" target="build">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-request" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="build" target="model">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="finish" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="model" target="reply">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="use-shell" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=0.32;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="model" target="shell">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="745" y="309" />
+              <mxPoint x="600" y="309" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="use-context" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#34876F;exitX=0.68;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="model" target="context">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="841" y="309" />
+              <mxPoint x="999" y="309" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="shell-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.22;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="shell" target="record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="478" />
+              <mxPoint x="726" y="478" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="context-result" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#34876F;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.78;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="context" target="record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="999" y="478" />
+              <mxPoint x="902" y="478" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="next-step" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.35;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="record" target="build">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="385" y="551" />
+              <mxPoint x="385" y="301" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="complete-label" value="Task complete" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=13;fontColor=#415E70;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="930" y="190" width="100" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="next-label" value="Next model step" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#415E70;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="420" y="519" width="193" height="24" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="freehand-context" name="Context control">
+    <mxGraphModel dx="1280" dy="910" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="910" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="How context control works" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=40;fontColor=#17354A;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="30" width="1192" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="The working surface orders messages for the next request. The session log keeps original events accessible by sequence ID." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=18;fontColor=#415E70;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="46" y="89" width="1188" height="31" as="geometry" />
+        </mxCell>
+        <mxCell id="list" value="&lt;span style=&quot;font-size:19px;color:#104C40&quot;&gt;&lt;b&gt;list&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#235749&quot;&gt;Inspect working memory.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#E3F5EF;strokeColor=#64A992;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="44" y="151" width="201" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="inspect" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Inspect the surface&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Measure each item and identify&lt;br&gt;protected messages and balanced spans.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="301" y="151" width="331" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="ranges" value="&lt;span style=&quot;font-size:19px;color:#264354&quot;&gt;&lt;b&gt;Return selectable spans&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#476272&quot;&gt;Show previews, sequence IDs and token estimates so the model&lt;br&gt;can choose a complete exchange.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFFFFF;strokeColor=#B5C3CD;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="699" y="151" width="537" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="list-inspect" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="list" target="inspect">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inspect-ranges" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="inspect" target="ranges">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="replace" value="&lt;span style=&quot;font-size:19px;color:#104C40&quot;&gt;&lt;b&gt;replace&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#235749&quot;&gt;Supply start, end and&lt;br&gt;a model-authored note.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#E3F5EF;strokeColor=#64A992;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="44" y="268" width="201" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="validate" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Validate the live span&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Check surface order, protected messages,&lt;br&gt;tool pairing, turn and lock state. Require&lt;br&gt;a smaller note, including its framing.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="301" y="268" width="331" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="commit" value="&lt;span style=&quot;font-size:19px;color:#FFFFFF&quot;&gt;&lt;b&gt;Append a checkpoint to the log&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#E1EEF5&quot;&gt;Write start → summary → checkpoint → end. Record the exact&lt;br&gt;shadowed IDs. The checkpoint takes their place on the surface.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#17354A;strokeColor=#17354A;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="699" y="268" width="537" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="replace-validate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="replace" target="validate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="valid-commit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#34876F;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="validate" target="commit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="valid" value="Valid" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=13;fontColor=#235749;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="640" y="293" width="52" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="reject" value="&lt;span style=&quot;font-size:17px;color:#654313&quot;&gt;&lt;b&gt;Return a validation error&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#684C22&quot;&gt;The model can inspect the surface again or revise its note.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFF3DF;strokeColor=#D4A359;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="301" y="412" width="587" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="invalid-reject" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#A47832;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.282;entryY=0;entryDx=0;entryDy=0;dashed=1;dashPattern=5 4;" edge="1" parent="1" source="validate" target="reject">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="invalid" value="Invalid" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=13;fontColor=#775020;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="475" y="386" width="75" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="read" value="&lt;span style=&quot;font-size:19px;color:#104C40&quot;&gt;&lt;b&gt;read&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#235749&quot;&gt;Supply a sequence ID&lt;br&gt;and optional slice.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#E3F5EF;strokeColor=#64A992;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="44" y="506" width="201" height="91" as="geometry" />
+        </mxCell>
+        <mxCell id="lookup" value="&lt;span style=&quot;font-size:19px;color:#19364A&quot;&gt;&lt;b&gt;Read the session log&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;Fetch the original event by ID and&lt;br&gt;trace its replacement history.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="301" y="506" width="331" height="91" as="geometry" />
+        </mxCell>
+        <mxCell id="excerpt" value="&lt;span style=&quot;font-size:19px;color:#264354&quot;&gt;&lt;b&gt;Return the requested excerpt&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#476272&quot;&gt;The tool result carries the rendered text, its surface status&lt;br&gt;and, when available, the replacing checkpoint ID.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFFFFF;strokeColor=#B5C3CD;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="699" y="506" width="537" height="91" as="geometry" />
+        </mxCell>
+        <mxCell id="read-lookup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="read" target="lookup">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lookup-excerpt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="lookup" target="excerpt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="example-title" value="One replacement from this session" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=25;fontColor=#17354A;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="633" width="1060" height="39" as="geometry" />
+        </mxCell>
+        <mxCell id="example-subtitle" value="The selected span contained one assistant message with four tool calls, followed by the four shell results." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=16;fontColor=#415E70;fontStyle=0;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="45" y="676" width="1188" height="27" as="geometry" />
+        </mxCell>
+        <mxCell id="old-span" value="&lt;span style=&quot;font-size:17px;color:#19364A&quot;&gt;&lt;b&gt;Surface before&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#344F60&quot;&gt;24 · calls     26 · result     28 · result&lt;br&gt;30 · result     32 · result     (~24,433 tokens)&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#F1F5F8;strokeColor=#A5B8C6;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="44" y="734" width="376" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="&lt;span style=&quot;font-size:17px;color:#104C40&quot;&gt;&lt;b&gt;Surface after&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#235749&quot;&gt;44 · model-authored note (~325 tokens)&lt;br&gt;Occupies the position formerly held by 24.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#E3F5EF;strokeColor=#64A992;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="465" y="734" width="364" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="reread" value="&lt;span style=&quot;font-size:17px;color:#264354&quot;&gt;&lt;b&gt;Later read(28)&lt;/b&gt;&lt;/span&gt;&lt;div style=&quot;margin-top:5px;font-size:15px;color:#476272&quot;&gt;Returned 2,700 characters of result 28.&lt;br&gt;The read identified 44 as its replacement.&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacing=0;spacingLeft=15;spacingRight=12;fontFamily=Arial;fontSize=15;fillColor=#FFFFFF;strokeColor=#B5C3CD;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="875" y="734" width="361" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="example-edit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#34876F;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="old-span" target="note">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="example-read" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeWidth=2;strokeColor=#547385;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;dashed=1;dashPattern=5 4;" edge="1" parent="1" source="note" target="reread">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
