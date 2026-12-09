@@ -14,7 +14,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
    - `context(action="list")` 列出当前上下文中的条目，显示事件序号 `seq`、角色或类型、预估 token 数、保护状态和内容预览，同时标出可完整替换的区间及当前上下文用量。
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` 用模型写的简短笔记替换一段已完成的历史记录。区间内的工具调用与结果必须完整配对。DSH 依次写入 `compaction/start`、`compaction/summary`、带有 `surfaceOp: { op: 'replace', startSeq, endSeq }` 的 `user/message` 和 `compaction/end`。下一次模型请求只携带这段记录的笔记，完整原文仍可用于回放、Web 界面展示、会话恢复和分叉。
    - `context(action="read", seq=<seq>, offset=..., limit=...)` 按序号和范围读取当前会话中任一事件的原文片段，包括已被笔记替换的内容。
-4. **上下文压缩后端**。`@local/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。`auto: false` 关闭后台自动压缩，用户仍可手动执行 `/compact`。
+4. **上下文压缩后端**。`@local/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。默认采用类似官方 FreeHand 的自动策略：`auto: true`、`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`。DSH 在模型请求前检查上下文压力，超过 90% 时压缩较早的历史，保留最近 20,000 token 的原文，并预留 16,384 token 的余量；服务提供方确认上下文溢出时仍会尝试恢复。模型仍可通过 `context(replace)` 主动做更细粒度的替换，用户也可手动执行 `/compact`。
 5. **上下文用量提示**。Shell 输出会附带一行用量信息，让模型看到本次操作后上下文占用了多少空间，例如 `[freehand] context ~X / Y tokens (Z%) | N surface items`。
 
 ## 工作流程
@@ -31,6 +31,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 - 替换后的预估 token 数必须少于原区间，计算时也计入笔记的封装开销。若不满足条件，工具会拒绝替换，保留原有上下文。
 - 编辑较早的历史记录会让服务提供方的 KV 前缀缓存从第一条被替换的消息起失效。每一步都压缩一个小片段可能反而增加开销。在探索阶段产生大量冗余输出后，或在一个工作阶段结束时，集中压缩更有价值。
 - `context(action="read")` 只能读取发起调用的会话。
+- 90% 压力保护可以降低上下文窗口溢出的风险，但并不是服务提供方层面的绝对保证：单条消息过大、当前步骤无法安全切分或摘要生成失败时仍可能溢出。输出 token 截断是另一项限制，仍可能需要更大的输出预算或拆分任务。
 
 ## 验证结果
 
@@ -54,7 +55,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 ### 自动化集成测试
 
-在 DSH `0.2.2-rc.5` 上使用脚本驱动的模型适配器运行，**6 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
+在 DSH `0.2.2-rc.5` 上使用脚本驱动的模型适配器运行，**8 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs

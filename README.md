@@ -16,7 +16,7 @@ Sessions on the `freehand` preset run with:
    - `context(action="list")` — shows a compact index of the current working surface (`seq`, role/kind, estimated tokens, protection status, short preview), valid balanced replaceable spans, and the current context meter.
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` — replaces a completed, tool-pairing-balanced span with the model's own concise note. Uses DSH's durable compaction event protocol (`compaction/start` -> `compaction/summary` -> `user/message` with `surfaceOp: { op: 'replace', startSeq, endSeq }` -> `compaction/end`), so the next model request drops the verbose span while keeping the full original log intact for replay, Web UI display, resume, and fork.
    - `context(action="read", seq=<seq>, offset=..., limit=...)` — retrieves a bounded verbatim excerpt of any event in the current session, including events already shadowed by an earlier replacement.
-4. **Freehand compaction backend** (`@local/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with `auto: false` so background compaction never rewrites history behind the model's back, while keeping `/compact` available if explicitly invoked by the user.
+4. **Freehand compaction backend** (`@local/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with an official-FreeHand-style automatic policy: `auto: true`, `thresholdRatio: 0.9`, `headroomTokens: 16384`, and `retainTokens: 20000`. DSH checks pressure before model requests, summarizes older history after the 90% threshold, keeps the most recent 20,000 tokens verbatim, and reserves 16,384 tokens of headroom. Provider-confirmed overflow recovery remains a fallback. Deliberate `context(replace)` edits remain available for finer-grained model control, and `/compact` remains available when explicitly invoked by the user.
 5. **Compact status meter**: appends a one-line context meter (`[freehand] context ~X / Y tokens (Z%) | N surface items`) to shell tool results so the model sees memory growth as it works.
 
 ## Workflow
@@ -33,6 +33,7 @@ Editable source: [`docs/freehand-workflow.drawio`](./docs/freehand-workflow.draw
 - Replacements must shrink the span's estimated token count (including note framing); otherwise the call fails cleanly and leaves the surface untouched.
 - Editing earlier history invalidates the provider's KV prefix cache from the first shadowed message forward. Shortening a small span on every step can cost more than leaving it alone; the tool is most useful after noisy exploration or completed stages.
 - `context(action="read")` is strictly scoped to the calling session.
+- The 90% pressure guard reduces context-window overflow risk, but it is not a hard provider guarantee: an oversized single message, an unsplittable active step, or a failed summary can still overflow. Output-token cutoffs are a separate limit and may still require a larger output budget or a smaller task.
 
 ## Verification
 
@@ -56,7 +57,7 @@ The trial results and per-condition totals are recorded in turn 7 of DSH session
 
 ### Automated integration tests
 
-**6/6 tests passed** against DSH `0.2.2-rc.5` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
+**8/8 tests passed** against DSH `0.2.2-rc.5` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs

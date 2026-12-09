@@ -21,6 +21,7 @@
                 - Your working history is under your control. Use `context` to inspect what is currently in context, replace noisy completed exchanges with your own concise note, and reread any original event verbatim whenever you need to check a detail or question an earlier summary.
                 - When you replace a span, keep the facts you still need (exact file paths, line numbers, distinct errors, commands, identifiers) and note the original event seq numbers so you can reopen them later.
                 - Editing earlier history invalidates the provider's prefix cache from the replaced point forward, so prefer shortening exchanges that are genuinely noisy or finished rather than editing on every step.
+                - A 90% context-pressure guard may compact older history automatically before a request; replace noisy completed spans proactively rather than waiting for that guard.
                 - When the task is complete, reply directly to the user.
               complete: true
               includeRuntimeContext: false
@@ -47,7 +48,10 @@
               - id: freehand-compaction
                 name: '@local/dsh-freehand/compaction'
                 config:
-                  auto: false
+                  auto: true
+                  thresholdRatio: 0.9
+                  headroomTokens: 16384
+                  retainTokens: 20000
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: freehand-context-control

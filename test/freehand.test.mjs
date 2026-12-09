@@ -74,6 +74,7 @@ class ScriptedLlmAdapter extends LlmAdapter {
       model: options.model,
       messages: structuredClone(options.messages),
       tools: structuredClone(options.tools ?? []),
+      purpose: options.purpose,
     })
     const handler = this.handlers[this.callIndex++]
     assert.ok(handler, `unexpected model call #${this.callIndex}`)
@@ -159,7 +160,7 @@ function makeVerboseTestLog() {
 }
 
 /** Boot a minimal real DSH runtime backed by a temp JSONL sessions directory. */
-async function bootRuntime(handlers, { mountPresetRegistry = false } = {}) {
+async function bootRuntime(handlers, { mountPresetRegistry = false, contextWindow = 100_000 } = {}) {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dsh-freehand-test-'))
   const sessionsDir = path.join(tmpDir, 'sessions')
 
@@ -201,7 +202,7 @@ async function bootRuntime(handlers, { mountPresetRegistry = false } = {}) {
     }
   }
 
-  const adapter = new ScriptedLlmAdapter(handlers)
+  const adapter = new ScriptedLlmAdapter(handlers, { contextWindow })
   ctx.llm.registerAdapter(['scripted'], adapter)
 
   const cleanup = async () => {
@@ -624,6 +625,101 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
       ['global_host_tool'],
     )
     await switchHandle.dispose()
+  } finally {
+    await cleanup()
+  }
+})
+
+test('default compaction policy matches the official-style automatic guard', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    await ctx.plugin(FreehandCompactionEngine).await()
+    const config = ctx.compaction.config
+    assert.equal(config.auto, true)
+    assert.equal(config.thresholdRatio, 0.9)
+    assert.equal(config.headroomTokens, 16_384)
+    assert.equal(config.retainTokens, 20_000)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('automatic pressure guard compacts at 90% before the next model request', async () => {
+  const verboseLog = makeVerboseTestLog().repeat(5)
+  let compactionCalls = 0
+
+  const handlers = [
+    // Build a completed noisy exchange before enabling the pressure listener.
+    async () => ({
+      blocks: [{ type: 'tool-call', id: 'p1', name: 'mock_shell', arguments: { command: 'npm test' } }],
+    }),
+    async () => ({ blocks: [{ type: 'text', text: 'Stage one complete.' }] }),
+    // With pressure already above 90%, the next pre-step must summarize first.
+    async (req) => {
+      assert.equal(req.purpose, 'compaction')
+      compactionCalls += 1
+      return {
+        blocks: [{ type: 'text', text: 'Condensed completed test investigation; preserved failure paths and root cause.' }],
+      }
+    },
+    // The next ordinary request must contain the compacted checkpoint, not the noisy log.
+    async (req) => {
+      const wireText = textOfMessages(req.messages)
+      assert.match(wireText, /Condensed completed test investigation/)
+      assert.doesNotMatch(wireText, /test_fixture_case_02/)
+      assert.doesNotMatch(wireText, /UNIQUE_MARKER_XYZ_184/)
+      assert.ok(
+        JSON.stringify(req.messages).length < JSON.stringify(adapter.requests[2].messages).length,
+        'compacted request should be smaller than the pre-compaction request',
+      )
+      return { blocks: [{ type: 'text', text: 'Pressure guard passed.' }] }
+    },
+  ]
+
+  const { ctx, adapter, cleanup } = await bootRuntime(handlers, { contextWindow: 5_000 })
+  try {
+    registerMockTools(ctx, verboseLog)
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      allowedTools: ['mock_shell', 'context'],
+      statusLine: true,
+    }).await()
+
+    const sessionId = SessionId('freehand-pressure-guard-1')
+    const handle = await ctx.agents.create({
+      sessionId,
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    handle.agent.followup(createUserMessage({
+      content: [{ type: 'text', text: 'Analyze the noisy test failures.' }],
+      source: { kind: 'user' },
+    }))
+    await handle.agent.whenIdle()
+    if (adapter.handlerError) throw adapter.handlerError
+
+    // Enable the guard with completed history already above 90%. No auto/threshold
+    // overrides: the Freehand defaults must enable automatic pressure compaction.
+    await ctx.plugin(FreehandCompactionEngine, { headroomTokens: 100, retainTokens: 0 }).await()
+    handle.agent.followup(createUserMessage({
+      content: [{ type: 'text', text: 'Continue.' }],
+      source: { kind: 'user' },
+    }))
+    await handle.agent.whenIdle()
+    if (adapter.handlerError) throw adapter.handlerError
+
+    assert.equal(compactionCalls, 1)
+    assert.equal(adapter.requests.length, 4)
+    const records = await ctx.sessionQuery.listEvents(sessionId)
+    assert.ok(records.some((event) => event.type === 'compaction/start'))
+    assert.ok(records.some((event) => event.type === 'compaction/summary'))
+    assert.ok(records.some((event) => event.type === 'compaction/end'))
+    const measurement = ctx.tokenMeter.measure(handle.agent.session)
+    assert.ok(
+      measurement.totalTokens < 4_500,
+      `expected compacted context below 90% threshold, got ${measurement.totalTokens}`,
+    )
+    await handle.dispose()
   } finally {
     await cleanup()
   }
