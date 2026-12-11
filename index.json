@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "title": { "en": "Freehand for DSH", "zh": "DSH 的 Freehand 预设" },
+  "plugins": [
+    {
+      "name": "@minttttt/dsh-freehand",
+      "title": { "en": "Freehand context preset", "zh": "Freehand 上下文预设" },
+      "description": {
+        "en": "Gives the agent a shell and a context tool. The model can replace earlier steps with notes and reread the original messages when it needs details.",
+        "zh": "为智能体提供 Shell 和上下文工具。模型可在工作上下文中用笔记替换先前的步骤，需要细节时再读原文。"
+      },
+      "author": "minttttt",
+      "icon": "icon.svg",
+      "homepage": "https://github.com/MinTTT/dsh-freehand#readme",
+      "repository": { "url": "https://github.com/MinTTT/dsh-freehand" },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796972866,
+          "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/MinTTT/dsh-freehand",
+            "commit": "c0137123494ba0f69f2ebbf0929a9892a51175bc"
+          }
+        }
+      ]
+    }
+  ]
+}
