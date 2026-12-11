@@ -23,10 +23,10 @@ const pkgRoot = path.resolve(import.meta.dirname, '..')
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === '@local/dsh-freehand') {
+    if (specifier === '@minttttt/dsh-freehand') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'index.js')).href, shortCircuit: true }
     }
-    if (specifier === '@local/dsh-freehand/compaction') {
+    if (specifier === '@minttttt/dsh-freehand/compaction') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'compaction.js')).href, shortCircuit: true }
     }
     try {

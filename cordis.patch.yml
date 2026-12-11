@@ -46,7 +46,7 @@
               compaction: true
             config:
               - id: freehand-compaction
-                name: '@local/dsh-freehand/compaction'
+                name: '@minttttt/dsh-freehand/compaction'
                 config:
                   auto: true
                   thresholdRatio: 0.9
@@ -55,7 +55,7 @@
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: freehand-context-control
-                name: '@local/dsh-freehand'
+                name: '@minttttt/dsh-freehand'
                 config:
                   presetId: freehand
                   restrictGlobalTools: true

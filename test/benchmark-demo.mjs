@@ -34,8 +34,8 @@ import * as NativeToolExecutorPlugin from '@deepseek-ai/dsh-tool-executor-native
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 
-import FreehandCompactionEngine from '@local/dsh-freehand/compaction'
-import * as FreehandContextPlugin from '@local/dsh-freehand'
+import FreehandCompactionEngine from '@minttttt/dsh-freehand/compaction'
+import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
 
 function makeNoisyTestRunOutput() {
   const repeated = Array.from(

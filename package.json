@@ -1,7 +1,20 @@
 {
-  "name": "@local/dsh-freehand",
+  "name": "@minttttt/dsh-freehand",
   "version": "0.1.0",
-  "private": true,
+  "author": "minttttt",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MinTTT/dsh-freehand.git"
+  },
+  "homepage": "https://github.com/MinTTT/dsh-freehand#readme",
+  "keywords": ["deepseek-harness", "dsh", "agent-preset", "freehand"],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "description": "Freehand agent preset with a shell tool and model-controlled context selection (inspect, replace, and reread working history).",
   "license": "MIT",
   "type": "module",
@@ -19,7 +32,9 @@
     "cordis.patch.yml",
     "locale/**/*.json",
     "icon.svg",
-    "README.md"
+    "docs/",
+    "README.md",
+    "README.zh-CN.md"
   ],
   "dsh": {
     "bundle": {

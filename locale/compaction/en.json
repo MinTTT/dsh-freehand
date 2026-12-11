@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Freehand compaction backend",
-    "description": "Preset-scoped compaction engine that disables automatic background condensation and records model-authored context notes as durable DSH surface replacements."
+    "description": "Summarizes older history at 90% context pressure and records the model’s context notes as durable DSH checkpoints."
   }
 }

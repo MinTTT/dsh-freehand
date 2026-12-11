@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Freehand context preset",
-    "description": "Shell-first agent preset with model-controlled working memory for inspecting, replacing, and rereading history. Select Freehand in Settings > Agent presets or the new-task preset picker to run with a single shell tool and the context tool. Automatic background compaction is disabled by default; edits write durable DSH compaction checkpoints that keep full logs for resume, fork, and replay. Disabling the bundle leaves past logs intact, removes Freehand for new tasks, and requires re-enabling to resume existing Freehand sessions."
+    "description": "Shell-first agent preset with model-controlled working memory for inspecting, replacing, and rereading history. Select Freehand in Settings > Agent presets or the new-task preset picker to run with a single shell tool and the context tool. At 90% context pressure, Freehand can summarize older history before the next request. Model edits keep the original log available for resume, fork, and replay. Disabling the bundle leaves past logs intact, removes Freehand for new tasks, and requires re-enabling to resume existing Freehand sessions."
   }
 }

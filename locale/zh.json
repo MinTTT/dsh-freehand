@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Freehand 上下文预设",
-    "description": "以 Shell 为核心、由模型自主管理工作记忆的 Agent 预设，支持查看、替换与按序号重读历史上下文。在「设置 > Agent 预设」或新任务预设选择器中选用 Freehand，即可仅启用单个 Shell 工具与 context 工具。默认关闭自动后台压缩，所有替换均写入持久化的 DSH 压缩检查点，完整保留原始日志以支持恢复、分叉与回放。停用此插件包不会删除历史日志，但会移除新任务的 Freehand 预设；如需恢复既有 Freehand 会话，需重新启用此插件包。"
+    "detail": "README.zh-CN.md",
+    "description": "以 Shell 为核心、由模型自主管理工作记忆的 Agent 预设，支持查看、替换与按序号重读历史上下文。在「设置 > Agent 预设」或新任务预设选择器中选用 Freehand，即可仅启用单个 Shell 工具与 context 工具。上下文用量达到 90% 时，Freehand 可在下次请求前压缩较早的历史。模型编辑后仍保留原始日志，支持恢复、分叉与回放。停用此插件包不会删除历史日志，但会移除新任务的 Freehand 预设；如需恢复既有 Freehand 会话，需重新启用此插件包。"
   }
 }

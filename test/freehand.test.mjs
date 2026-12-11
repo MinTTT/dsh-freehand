@@ -1,5 +1,5 @@
 /**
- * End-to-end test suite for `@local/dsh-freehand` running directly on the
+ * End-to-end test suite for `@minttttt/dsh-freehand` running directly on the
  * installed DeepSeek Harness 0.2.2-rc.5 runtime.
  *
  * Run:
@@ -42,9 +42,9 @@ import PwshSandbox from '@deepseek-ai/dsh-pwsh-sandbox'
 import BashSandbox from '@deepseek-ai/dsh-bash-sandbox'
 import UserApproval from '@deepseek-ai/dsh-user-approval'
 
-import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@local/dsh-freehand/compaction'
-import * as FreehandContextPlugin from '@local/dsh-freehand'
-import { appendStatusLine } from '@local/dsh-freehand'
+import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@minttttt/dsh-freehand/compaction'
+import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
+import { appendStatusLine } from '@minttttt/dsh-freehand'
 
 const PKG_ROOT = path.resolve(import.meta.dirname, '..')
 
