@@ -23,14 +23,14 @@ import path from 'node:path'
 
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime, { LlmAdapter, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SessionQuerySqlite from '@deepseek-ai/dsh-session-query-sqlite'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import SystemPromptService from '@deepseek-ai/dsh-system-prompt'
 import ToolsService, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutorPlugin from '@deepseek-ai/dsh-tool-executor-native'
+import { nativeTools, sessionPlugins } from './dsh-runtime.mjs'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 
@@ -187,16 +187,16 @@ async function runScenario(mode, followUpCount) {
   const ctx = new Context()
   const basePlugins = [
     [LlmRuntime],
-    [SessionStore],
+    ...sessionPlugins,
     [SessionPersistenceJsonl, { root: path.join(tmpDir, 'sessions') }],
     [SessionProjectionRegistry],
     [SessionQuerySqlite, { path: ':memory:', openAt: 'never' }],
     [TokenMeter],
     [SystemPromptService, { personaPrefix: 'You are a Freehand coding agent.' }],
     [ToolsService],
-    [NativeToolExecutorPlugin],
+    [nativeTools],
     [AgentRegistry],
-    [AgentLoop, { agents: [] }],
+    [AgentLoop],
   ]
   for (const [plugin, config] of basePlugins) {
     await ctx.plugin(plugin, config).await()

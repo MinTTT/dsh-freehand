@@ -1,6 +1,6 @@
 /**
  * End-to-end test suite for `@minttttt/dsh-freehand` running directly on the
- * installed DeepSeek Harness 0.2.2-rc.5 runtime.
+ * selected DeepSeek Harness runtime.
  *
  * Run:
  *   node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
@@ -15,18 +15,17 @@ import path from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
-import { load as parseYaml } from 'js-yaml'
+import * as Include from '@deepseek-ai/cordis-plugin-include'
 import CommandsService from '@deepseek-ai/dsh-commands'
 import LlmRuntime, { LlmAdapter, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId, SessionLogOffset, SessionSeq, buildForkSeed } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionLogOffset, SessionSeq, buildForkSeed } from '@deepseek-ai/dsh-session'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SessionQuerySqlite from '@deepseek-ai/dsh-session-query-sqlite'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import SystemPromptService from '@deepseek-ai/dsh-system-prompt'
 import ToolsService, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutorPlugin from '@deepseek-ai/dsh-tool-executor-native'
+import { nativeTools, sessionPlugins } from './dsh-runtime.mjs'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import AgentPresetRegistry from '@deepseek-ai/dsh-agent-preset-registry'
@@ -167,16 +166,16 @@ async function bootRuntime(handlers, { mountPresetRegistry = false, contextWindo
   const ctx = new Context()
   const basePlugins = [
     [LlmRuntime],
-    [SessionStore],
+    ...sessionPlugins,
     [SessionPersistenceJsonl, { root: sessionsDir }],
     [SessionProjectionRegistry],
     [SessionQuerySqlite, { path: ':memory:', openAt: 'never' }],
     [TokenMeter],
     [SystemPromptService, { personaPrefix: 'You are a Freehand test agent.' }],
     [ToolsService],
-    [NativeToolExecutorPlugin],
+    [nativeTools],
     [AgentRegistry],
-    [AgentLoop, { agents: [] }],
+    [AgentLoop],
   ]
   for (const [plugin, config] of basePlugins) {
     await ctx.plugin(plugin, config).await()
@@ -451,6 +450,7 @@ test('core Freehand flow: replace noisy span in next request, keep meter accurat
     }))
     await resumed.agent.whenIdle()
     await resumed.dispose()
+    if (adapter.handlerError) throw adapter.handlerError
 
     assert.equal(adapter.requests.length, 7)
   } finally {
@@ -525,7 +525,7 @@ test('guardrails: rejects unbalanced cuts, protected items, non-shrinking notes,
     },
   ]
 
-  const { ctx, cleanup } = await bootRuntime(handlers)
+  const { ctx, adapter, cleanup } = await bootRuntime(handlers)
   try {
     registerMockTools(ctx, verboseLog)
     await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
@@ -546,6 +546,8 @@ test('guardrails: rejects unbalanced cuts, protected items, non-shrinking notes,
     }))
     await handle.agent.whenIdle()
     await handle.dispose()
+    if (adapter.handlerError) throw adapter.handlerError
+    assert.equal(adapter.requests.length, handlers.length)
   } finally {
     await cleanup()
   }
@@ -567,7 +569,9 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
     await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
 
     const patchRaw = readFileSync(path.join(PKG_ROOT, 'cordis.patch.yml'), 'utf8')
-    const parsedPatch = parseYaml(patchRaw, { schema: entryListSchema })
+    const parsedPatch = Include.parseEntryYaml
+      ? Include.parseEntryYaml(patchRaw)
+      : (await import('js-yaml')).load(patchRaw, { schema: Include.entryListSchema })
     const presetRow = parsedPatch[0].insert[0]
     assert.equal(presetRow.id, 'preset-freehand')
     assert.equal(presetRow.name, '@deepseek-ai/dsh-agent-preset')
@@ -595,8 +599,16 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
         await ctx.agentPresets.mount(agentCtx, 'freehand')
       },
     })
-    const directTools = ctx.tools.definitions(freehandHandle.agent).map((d) => d.name).sort()
-    assert.deepEqual(directTools, ['context', expectedShell])
+    const toolsFor = (agent) => ctx.tools.getAll ? ctx.tools.getAll(agent) : ctx.tools.definitions(agent)
+    const toolNames = (agent) => toolsFor(agent).map((tool) => tool.name).sort()
+    assert.deepEqual(toolNames(freehandHandle.agent), ['context', expectedShell])
+    // The backend is isolated inside the preset. A stale edit must reach its span validation.
+    const context = toolsFor(freehandHandle.agent).find((tool) => tool.name === 'context')
+    const missing = freehandHandle.agent.session.seq + 100
+    await assert.rejects(context.execute(
+      { action: 'replace', start: missing, end: missing, note: 'unreachable' },
+      { agent: freehandHandle.agent, signal: new AbortController().signal },
+    ), /not on the current working surface/)
     await freehandHandle.dispose()
 
     // 2. Blank agent starts on `standard` (sees global_host_tool), switches to `freehand`
@@ -609,19 +621,19 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
       },
     })
     assert.deepEqual(
-      ctx.tools.definitions(switchHandle.agent).map((d) => d.name),
+      toolNames(switchHandle.agent),
       ['global_host_tool'],
     )
 
     await ctx.agentPresets.select(switchHandle.agent, 'freehand')
     assert.deepEqual(
-      ctx.tools.definitions(switchHandle.agent).map((d) => d.name).sort(),
+      toolNames(switchHandle.agent),
       ['context', expectedShell],
     )
 
     await ctx.agentPresets.select(switchHandle.agent, 'standard')
     assert.deepEqual(
-      ctx.tools.definitions(switchHandle.agent).map((d) => d.name),
+      toolNames(switchHandle.agent),
       ['global_host_tool'],
     )
     await switchHandle.dispose()

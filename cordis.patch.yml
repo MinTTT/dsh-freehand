@@ -25,8 +25,7 @@
                 - When the task is complete, reply directly to the user.
               complete: true
               includeRuntimeContext: false
-          - id: tool-executor-native
-            name: '@deepseek-ai/dsh-tool-executor-native'
+          # Inherit the native tool provider from dsh-base (renamed in DSH 0.3).
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
