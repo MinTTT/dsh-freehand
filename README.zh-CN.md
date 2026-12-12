@@ -6,11 +6,11 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 ## 安装
 
-在 DSH 中打开 **插件 → 添加插件**，输入 `git+https://github.com/MinTTT/dsh-freehand.git#v0.1.0` 安装 GitHub 版本。该版本发布到 npm 后，也可输入 `@minttttt/dsh-freehand@0.1.0`。选择安装并启用，然后新建会话，在预设选择器中选择 **Freehand**。如果之前安装了开发版 `@local/dsh-freehand`，请先停用旧包，再启用新包。两者都注册名为 `freehand` 的预设。
+在 DSH 中打开 **插件 → 添加插件**，输入 `@minttttt/dsh-freehand`，选择安装并启用，然后新建会话，在预设选择器中选择 **Freehand**。如果之前安装了开发版 `@local/dsh-freehand`，请先停用旧包，再启用新包。两者都注册名为 `freehand` 的预设。
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，可运行 `npm install github:MinTTT/dsh-freehand#v0.1.0` 安装带版本标签的 GitHub 版本。发布到 npm 后，也可运行 `npm install @minttttt/dsh-freehand@0.1.0`。要在 DSH 中使用预设，请通过插件页启用。
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.0` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 

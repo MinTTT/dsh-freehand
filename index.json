@@ -16,13 +16,9 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1796972866,
+          "publishTimestamp": 1796976349,
           "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" },
-          "source": {
-            "type": "git",
-            "url": "https://github.com/MinTTT/dsh-freehand",
-            "commit": "c0137123494ba0f69f2ebbf0929a9892a51175bc"
-          }
+          "source": { "type": "npm", "registry": "https://registry.npmjs.org/" }
         }
       ]
     }

@@ -6,11 +6,11 @@ An opt-in DeepSeek Harness (DSH) bundle implementing a prototype of [Microsoft F
 
 ## Install
 
-In DSH, open **Plugins → Add plugin**. Enter `git+https://github.com/MinTTT/dsh-freehand.git#v0.1.0` for the GitHub release, or `@minttttt/dsh-freehand@0.1.0` once that version is on npm. Select **Install**, then **Enable now**. Start a new session and choose **Freehand** in the preset picker. If you already use the development bundle `@local/dsh-freehand`, disable it before enabling the new package. Both register the `freehand` preset.
+In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and select **Install**, then **Enable now**. Start a new session and choose **Freehand** in the preset picker. If you already use the development bundle `@local/dsh-freehand`, disable it before enabling the new package. Both register the `freehand` preset.
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-For an npm project, install the tagged GitHub release with `npm install github:MinTTT/dsh-freehand#v0.1.0`. Once published to npm, the equivalent registry command is `npm install @minttttt/dsh-freehand@0.1.0`. Use the DSH Plugins page to enable the preset in a DSH profile.
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.0`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
