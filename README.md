@@ -89,3 +89,17 @@ At four follow-up steps, editing lowered total input but raised weighted input b
 ```pwsh
 node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs
 ```
+## Credits
+
+This bundle is an independent implementation of the FreeHand design for DeepSeek Harness. It builds on two projects:
+
+- **[Microsoft FreeHand](https://github.com/microsoft/FreeHand)** — MIT, by Microsoft. The architecture being prototyped: one shell tool, a short persona prompt, working memory the model edits itself, and a meter that reports context, cost and time. The compaction defaults in this bundle (`thresholdRatio: 0.9`, `headroomTokens: 16384`, `retainTokens: 20000`) follow the official policy so the two behave comparably.
+- **DeepSeek Harness** (`@deepseek-ai/dsh-*`, `@deepseek-ai/cordis`, `@deepseek-ai/schemastery`) — MIT, by DeepSeek. The preset registry, session log, compaction protocol, tool services and token meter this bundle plugs into.
+
+No FreeHand source code is vendored here; only the design is reimplemented. This project is not affiliated with, sponsored by, or endorsed by Microsoft or DeepSeek, and the name "Freehand" only describes the design it follows. The icon and the diagrams under [`docs/`](./docs) are original artwork made for this project.
+
+## License
+
+MIT — see [LICENSE](./LICENSE). Copyright (c) 2026 minttttt and dsh-freehand contributors.
+
+Microsoft FreeHand and DeepSeek Harness are separately licensed under MIT by their own projects.

@@ -87,3 +87,17 @@ node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
 ```pwsh
 node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs
 ```
+## 致谢
+
+本项目是 Freehand 设计在 DeepSeek Harness 上的独立实现，参考了以下两个项目：
+
+- **[Microsoft FreeHand](https://github.com/microsoft/FreeHand)**（MIT，Microsoft）——本插件所实现的设计来源：只提供一个 Shell 工具和一段简短的 persona 提示词，由模型自己编辑工作记忆，并用计量器报告上下文、开销与耗时。本插件的压缩默认值（`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`）沿用其官方策略，以便两者行为可比。
+- **DeepSeek Harness**（`@deepseek-ai/dsh-*`、`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`，MIT，DeepSeek）——本插件所接入的预设注册表、会话日志、压缩协议、工具服务与 token 计量器。
+
+本仓库未包含 FreeHand 的源代码，只重新实现了其设计。本项目与 Microsoft、DeepSeek 无隶属关系，未获其赞助或背书；“Freehand” 一词仅用于说明所遵循的设计。图标与 [`docs/`](./docs) 下的图示均为本项目原创。
+
+## 许可证
+
+MIT，详见 [LICENSE](./LICENSE)。版权所有 (c) 2026 minttttt 与 dsh-freehand 贡献者。
+
+Microsoft FreeHand 与 DeepSeek Harness 分别由其项目以 MIT 许可发布。
