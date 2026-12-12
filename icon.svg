@@ -1,17 +1,12 @@
 <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect x="7" y="7" width="22" height="5" rx="2.4" fill="#63A8FA" fill-opacity="0.78" />
-  <rect x="7" y="24" width="22" height="5" rx="2.4" fill="#63A8FA" fill-opacity="0.78" />
-  <rect x="5.5" y="14.5" width="25" height="7" rx="2.8" fill="url(#freehand-grad-main)" />
-  <path d="M10 18H19.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
-  <circle cx="25" cy="18" r="2.1" fill="url(#freehand-grad-accent)" />
   <defs>
-    <linearGradient id="freehand-grad-main" x1="5.5" y1="14.5" x2="30.5" y2="21.5" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6DB9FB" />
-      <stop offset="1" stop-color="#3650DE" />
-    </linearGradient>
-    <linearGradient id="freehand-grad-accent" x1="22.9" y1="15.9" x2="27.1" y2="20.1" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7DF0F7" />
-      <stop offset="1" stop-color="#FFFFFF" />
+    <linearGradient id="freehand-grad-note" x1="5" y1="14" x2="31" y2="22" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4B92F2"/><stop offset="1" stop-color="#3A5AD9"/>
     </linearGradient>
   </defs>
+  <path d="M6.4 6.2L18 11.4L29.6 6.2" stroke="#6E9AD1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M6.4 29.8L18 24.6L29.6 29.8" stroke="#6E9AD1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="5" y="14.4" width="26" height="7.2" rx="3.6" fill="url(#freehand-grad-note)"/>
+  <path d="M10.2 18H18.6" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="25.8" cy="18" r="1.9" fill="#E8FBFF"/>
 </svg>
