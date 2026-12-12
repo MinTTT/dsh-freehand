@@ -589,7 +589,7 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
     assert.ok(freehandInspection)
     assert.deepEqual(freehandInspection.leakedServices, [], 'freehand preset must leak zero services globally')
 
-    const expectedShell = process.platform === 'win32' ? 'pwsh' : 'bash'
+    const expectedTools = ['context', process.platform === 'win32' ? 'pwsh' : 'bash'].sort()
 
     // 1. Agent created directly on `freehand` sees ONLY platform shell + `context`.
     const freehandHandle = await ctx.agents.create({
@@ -601,7 +601,7 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
     })
     const toolsFor = (agent) => ctx.tools.getAll ? ctx.tools.getAll(agent) : ctx.tools.definitions(agent)
     const toolNames = (agent) => toolsFor(agent).map((tool) => tool.name).sort()
-    assert.deepEqual(toolNames(freehandHandle.agent), ['context', expectedShell])
+    assert.deepEqual(toolNames(freehandHandle.agent), expectedTools)
     // The backend is isolated inside the preset. A stale edit must reach its span validation.
     const context = toolsFor(freehandHandle.agent).find((tool) => tool.name === 'context')
     const missing = freehandHandle.agent.session.seq + 100
@@ -628,7 +628,7 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
     await ctx.agentPresets.select(switchHandle.agent, 'freehand')
     assert.deepEqual(
       toolNames(switchHandle.agent),
-      ['context', expectedShell],
+      expectedTools,
     )
 
     await ctx.agentPresets.select(switchHandle.agent, 'standard')
