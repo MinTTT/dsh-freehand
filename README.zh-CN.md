@@ -14,7 +14,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.2` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.3` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
@@ -122,7 +122,7 @@ Standard 和 Freehand 的原始结果见 DSH 会话 `session-57ab1187-1dca-469f-
 
 [DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) 在 Windows 和 Ubuntu 上分别测试最低支持版本 `0.2.2-rc.5`、npm 的 `latest` 和 `next` 版本。每个任务都会记录实际安装的版本。向 `main` 推送代码或提交拉取请求时会自动运行测试，每周一新加坡时间 08:00 也会定期运行。还可点击 **Run workflow** 手动触发。`next` 测试失败时，拉取请求仅显示预警，`main` 分支的工作流则会标记为失败，方便维护者排查上游变更。
 
-在 DSH `0.2.2-rc.5` 上使用脚本驱动的模型适配器运行，**8 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
+在 DSH `0.2.2-rc.5` 和 `0.3.0-rc.1` 上使用脚本驱动的模型适配器运行，**8 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs

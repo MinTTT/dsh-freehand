@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and sel
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.2`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.3`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -124,7 +124,7 @@ Turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110` records the
 
 [DSH compatibility](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) runs on Windows and Ubuntu against the minimum supported DSH (`0.2.2-rc.5`) and the npm tags `latest` and `next`. Each job reports the exact version it installed. The checks run on pushes and pull requests to `main`, every Monday at 08:00 Singapore time, and on demand via **Run workflow**. Preview failures are advisory on pull requests and fail the workflow on `main` so maintainers can investigate upstream changes.
 
-**8/8 tests passed** against DSH `0.2.2-rc.5` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
+**8/8 tests passed** against DSH `0.2.2-rc.5` and `0.3.0-rc.1` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs

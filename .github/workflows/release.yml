@@ -1,0 +1,71 @@
+name: Release Freehand
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freehand-release
+  cancel-in-progress: false
+
+jobs:
+  compatibility:
+    uses: ./.github/workflows/compatibility.yml
+
+  publish:
+    needs: compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          check-latest: true
+      - name: Require a tagged commit from main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Publish with npm trusted publishing and verify the public tarball
+        run: node scripts/release.mjs publish
+
+  finalize:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+      - name: Sync DSH Discover on main
+        run: |
+          git switch --detach origin/main
+          node scripts/release.mjs index
+          if ! git diff --quiet -- index.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add index.json
+            git commit -m "Sync DSH Discover for $GITHUB_REF_NAME"
+            git push origin HEAD:main
+          fi
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+              --title "Freehand $GITHUB_REF_NAME" \
+              --notes "Install [@minttttt/dsh-freehand@${GITHUB_REF_NAME#v}](https://www.npmjs.com/package/@minttttt/dsh-freehand/v/${GITHUB_REF_NAME#v}) in DSH via **Plugins → Add plugin**."
+          fi

@@ -8,6 +8,7 @@ on:
   schedule:
     - cron: '0 0 * * 1' # Monday 08:00 in Singapore
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -53,8 +54,23 @@ jobs:
       - name: Run integration tests
         run: npm test
 
-      - name: Check npm packaging
-        run: npm pack --dry-run --ignore-scripts
+      - name: Check release safeguards
+        run: node --test test/release.test.mjs
+
+      - name: Smoke test the npm tarball with the selected DSH
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'freehand-package'
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          $archive = npm pack --silent --ignore-scripts --pack-destination $scratch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar -xzf (Join-Path $scratch $archive) -C $scratch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Mount the shipped preset from the unpacked package using the same test harness.
+          $package = Join-Path $scratch 'package'
+          Copy-Item test -Destination $package -Recurse
+          Push-Location $package
+          node --import ./test/dsh-loader.mjs --test --test-name-pattern='preset composition' ./test/freehand.test.mjs
 
       - name: Flag preview regressions
         if: failure() && matrix.dsh == 'next'

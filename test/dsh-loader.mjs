@@ -29,14 +29,11 @@ registerHooks({
     if (specifier === '@minttttt/dsh-freehand/compaction') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'compaction.js')).href, shortCircuit: true }
     }
-    try {
-      return nextResolve(specifier, context)
-    } catch (error) {
-      const isBare = !specifier.startsWith('.') && !specifier.startsWith('node:') && !path.isAbsolute(specifier)
-      if (isBare) {
-        return nextResolve(specifier, { ...context, parentURL: dshAnchor })
-      }
-      throw error
+    // Resolve the preset's dynamic plugin names and static imports from the same
+    // host, even if an ancestor of the tarball contains older DSH packages.
+    if (specifier.startsWith('@deepseek-ai/') || specifier === 'js-yaml') {
+      return nextResolve(specifier, { ...context, parentURL: dshAnchor })
     }
+    return nextResolve(specifier, context)
   },
 })
