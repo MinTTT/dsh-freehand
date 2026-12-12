@@ -2,6 +2,8 @@
 
 [English](./README.md) | **简体中文**
 
+[![DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml)
+
 Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsoft FreeHand 的核心设计：模型通过 Shell 执行任务，并**自主管理工作记忆**，决定哪些历史记录需要保留、哪些可以压缩成笔记。[Microsoft FreeHand 项目](https://github.com/microsoft/FreeHand)
 
 会话开始时，完整的工作历史都在上下文里。随着工作推进，由模型自己决定保留什么：把已完成且冗长的交互替换成自己写的简短笔记，并可随时回读原文。原文不会被删除，因为完整日志仍可按 `seq` 寻址——压缩节省的是上下文 token，而不是历史记录。
@@ -117,6 +119,8 @@ DSH 仅根据日志推导工作上下文，因此替换是持久的状态变更�
 Standard 和 Freehand 的原始结果见 DSH 会话 `session-57ab1187-1dca-469f-9c57-13585d28f110` 的第 7 轮。Minimal 的会话为 `session-f587a86a-4151-481b-ba29-b571f0331b3b`（A）和 `session-e8db5903-2e92-44d4-89d4-6196fcfdf368`（B）。
 
 ### 自动化集成测试
+
+[DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) 在 Windows 和 Ubuntu 上分别测试最低支持版本 `0.2.2-rc.5`、npm 的 `latest` 和 `next` 版本。每个任务都会记录实际安装的版本。向 `main` 推送代码或提交拉取请求时会自动运行测试，每周一新加坡时间 08:00 也会定期运行。还可点击 **Run workflow** 手动触发。`next` 测试失败时，拉取请求仅显示预警，`main` 分支的工作流则会标记为失败，方便维护者排查上游变更。
 
 在 DSH `0.2.2-rc.5` 上使用脚本驱动的模型适配器运行，**8 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
 

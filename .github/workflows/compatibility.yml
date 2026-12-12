@@ -1,0 +1,61 @@
+name: DSH compatibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 0 * * 1' # Monday 08:00 in Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: DSH ${{ matrix.dsh }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    # Report upstream preview regressions on main and in weekly checks, but let PRs proceed.
+    continue-on-error: ${{ matrix.dsh == 'next' && github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        dsh: ['0.2.2-rc.5', latest, next]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          check-latest: true
+
+      # Keep Freehand's own node_modules empty so the loader uses this job's DSH dependencies.
+      - name: Install isolated DSH runtime
+        shell: pwsh
+        env:
+          DSH_REF: ${{ matrix.dsh }}
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'dsh-runtime'
+          npm install --prefix $prefix --no-audit --no-fund --ignore-scripts "@deepseek-ai/dsh@$env:DSH_REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:DSH_INSTALL_DIR = Join-Path $prefix 'node_modules/@deepseek-ai/dsh'
+          "DSH_INSTALL_DIR=$env:DSH_INSTALL_DIR" >> $env:GITHUB_ENV
+          $version = node -p "require(process.env.DSH_INSTALL_DIR + '/package.json').version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "DSH $env:DSH_REF resolved to $version on $env:RUNNER_OS with Node $(node --version)" |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Run integration tests
+        run: npm test
+
+      - name: Check npm packaging
+        run: npm pack --dry-run --ignore-scripts
+
+      - name: Flag preview regressions
+        if: failure() && matrix.dsh == 'next'
+        run: echo "::warning::The DSH next check failed. Review this job before extending Freehand's supported versions."

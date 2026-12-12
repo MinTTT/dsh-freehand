@@ -2,6 +2,8 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
+[![DSH compatibility](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml)
+
 An opt-in DeepSeek Harness (DSH) bundle implementing a prototype of [Microsoft FreeHand](https://github.com/microsoft/FreeHand)'s core architecture: a minimal shell-first agent preset paired with **model-controlled working memory**.
 
 A session starts with its full working history in context. As work piles up, the model itself decides what to keep: it replaces noisy finished exchanges with its own concise notes and can reread any original on demand. Nothing is deleted, because the complete log stays addressable by `seq` -- compaction trades context tokens, not history.
@@ -119,6 +121,8 @@ All runs used read-only DSH sessions on `magpie / group/never-stuck` on Windows.
 Turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110` records the original Standard and Freehand results. The Minimal runs were `session-f587a86a-4151-481b-ba29-b571f0331b3b` (A) and `session-e8db5903-2e92-44d4-89d4-6196fcfdf368` (B).
 
 ### Automated integration tests
+
+[DSH compatibility](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) runs on Windows and Ubuntu against the minimum supported DSH (`0.2.2-rc.5`) and the npm tags `latest` and `next`. Each job reports the exact version it installed. The checks run on pushes and pull requests to `main`, every Monday at 08:00 Singapore time, and on demand via **Run workflow**. Preview failures are advisory on pull requests and fail the workflow on `main` so maintainers can investigate upstream changes.
 
 **8/8 tests passed** against DSH `0.2.2-rc.5` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
 
