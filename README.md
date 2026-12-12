@@ -47,21 +47,23 @@ Editable source: [`docs/freehand-workflow.drawio`](./docs/freehand-workflow.draw
 
 ### Live model comparison
 
-Freehand used **66% fewer total input tokens than Standard** on two synthetic incident logs. Most of that reduction was already present with Freehand retaining the full history. Within Freehand, letting the model edit history saved a further **3.3% of total input** and took **49% longer**. All three conditions answered all eight questions correctly.
+Freehand used **66% fewer total input tokens than Standard** on two synthetic incident logs. Most of that reduction was already present with Freehand retaining the full history. Within Freehand, letting the model edit history saved a further **3.3% of total input** and took **49% longer**. All four conditions answered all eight questions correctly. Freehand with model-chosen edits used 29.5% fewer total input tokens than the completed Minimal run (182,760 versus 259,243).
 
-The trial used six fresh, read-only sessions on the `magpie / group/never-stuck` route. Each condition ran once per log, saw all 287 rows, and answered the same four questions for that log. The table sums the two sessions per condition. Total input includes cache reads. Active time sums the recorded turn durations.
+All runs used read-only DSH sessions on `magpie / group/never-stuck` on Windows. The two Minimal runs started with empty conversations and used the original 287-row fixtures, four-turn prompts, answer key, and six-minute turn limit. Each session received all 287 log rows. The earlier sessions recorded an explicit `maxTokens` of 458,752 in their request headers. Minimal used the route default. Each table row sums two sessions. Total input includes cache reads. Active time sums the recorded turn durations.
 
 | Condition | Correct | Model calls | Tool calls | Total input tokens | Uncached input tokens | Output tokens | Active time |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Standard | 8/8 | 17 | 9 | 536,803 | 58,467 | 573 | 68.0 s |
+| Minimal | 8/8 | 15 | 7 | 259,243 | 18,475 | 640 | 107.3 s |
 | Freehand, instructed to retain history | 8/8 | 14 | 6 | 189,006 | 24,782 | 692 | 53.7 s |
 | Freehand, model chooses when to edit | 8/8 | 20 | 13 | 182,760 | 28,392 | 1,378 | 79.9 s |
 
-- **Preset overhead.** Before reading a log, Standard’s first request used 23,711 tokens and advertised 97 tools. Freehand’s editing run started at 6,665 tokens with two tools. The presets also differed in their prompts and runtime context.
+- **Minimal setup.** DSH `0.2.2-rc.5`'s Windows persistent PowerShell needed a scoped read-only patch to return full log output: readiness marker from `prompt`, no .NET encoding setup in constrained language, and 32,000 characters per result. [Benchmark environment patch](./test/minimal-windows-readonly.patch)
+- **Preset overhead.** Before reading a log, Standard’s first request used 23,711 input tokens and advertised 97 tools. Minimal started at 10,458 tokens with 59 tools on both logs. Freehand’s editing run started at 6,665 tokens with two tools. The presets also differed in their prompts and runtime context.
 - **What the model kept.** In both editing runs, the model replaced the log with a note recording the three errors and a reference to the source. The next request shrank from 14,798 to 7,546 tokens on one log and from 14,783 to 7,534 on the other.
 - **What the edit cost.** Listing history and writing the note took two extra model calls per log. Both editing runs also reread the log through PowerShell for the final audit question. Across the two logs, editing saved 6,246 total input tokens but used 3,610 more uncached input tokens and 686 more output tokens. Provider pricing determines what that mix costs. The break-even point for longer coding sessions remains open.
 
-The trial results and per-condition totals are recorded in turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110`.
+Turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110` records the original Standard and Freehand results. The Minimal runs were `session-f587a86a-4151-481b-ba29-b571f0331b3b` (A) and `session-e8db5903-2e92-44d4-89d4-6196fcfdf368` (B).
 
 ### Automated integration tests
 

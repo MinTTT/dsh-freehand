@@ -1,0 +1,24 @@
+--- a/node_modules/@deepseek-ai/dsh-terminal-bash/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-terminal-bash/lib/index.js
+@@ -963,5 +963,5 @@
+ * input are unreliable under PSReadLine.
+ */
+-const PWSH_PROMPT_SETUP = "function prompt { [Console]::Write([char]27 + ']133;D;' + [int]$LASTEXITCODE + [char]7); 'dsh> ' }";
++const PWSH_PROMPT_SETUP = "function prompt { \"`e]133;D;$([int]$LASTEXITCODE)`adsh> \" }";
+ /** The startup deadline failure shared by both dialects. */
+ function startupTimeout() {
+@@ -989,5 +989,5 @@
+ 			const first = viewport.length === 0;
+ 			startupOperation = session.startSend({
+-				text: first ? ENCODING_PREAMBLE + PWSH_PROMPT_SETUP : "",
++				text: first ? "if ($ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage') { " + ENCODING_PREAMBLE + " }; " + PWSH_PROMPT_SETUP : "",
+ 				submit: first,
+ 				...signal !== void 0 ? { signal } : {}
+--- a/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml
++++ b/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml
+@@ -69,4 +69,5 @@
+                 config:
+                   timeoutMs: 300000
++                  maxOutputChars: 32000
+                   description: |-
+                     Run commands in a PowerShell shell
