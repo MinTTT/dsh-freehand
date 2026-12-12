@@ -4,13 +4,15 @@
 
 Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsoft FreeHand 的核心设计：模型通过 Shell 执行任务，并**自主管理工作记忆**，决定哪些历史记录需要保留、哪些可以压缩成笔记。[Microsoft FreeHand 项目](https://github.com/microsoft/FreeHand)
 
+会话开始时，完整的工作历史都在上下文里。随着工作推进，由模型自己决定保留什么：把已完成且冗长的交互替换成自己写的简短笔记，并可随时回读原文。原文不会被删除，因为完整日志仍可按 `seq` 寻址——压缩节省的是上下文 token，而不是历史记录。
+
 ## 安装
 
 在 DSH 中打开 **插件 → 添加插件**，输入 `@minttttt/dsh-freehand`，选择安装并启用，然后新建会话，在预设选择器中选择 **Freehand**。如果之前安装了开发版 `@local/dsh-freehand`，请先停用旧包，再启用新包。两者都注册名为 `freehand` 的预设。
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.0` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.2` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
@@ -32,6 +34,57 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 ![Freehand agent loop](./docs/freehand-agent-loop.svg)
 
 ![Freehand context control](./docs/freehand-context-control.svg)
+
+## 实现方式
+
+**不需要让模型去编辑的新文件。** Freehand 没有引入任何笔记文件、暂存文件或旁路文件，Agent 也不会生成这类文件：笔记直接写进 DSH 本身就在维护的会话日志。这是有意为之——DSH 的既有设计已经提供了模型自主管理记忆所需的全部机制，再建一套平行存储只会增加复杂度而没有收益。
+
+### DSH 的既有设计为何已经够用
+
+Freehand 的记忆模型所依赖的原语，DSH 均已提供，因此本插件只需把它们暴露成一个工具：
+
+| Freehand 的需求 | DSH 已提供 |
+|---|---|
+| 记录一次编辑的持久位置 | 只追加的会话日志 |
+| 让一段历史不再进入模型视野但不删除 | `surfaceOp: { op: 'replace', startSeq, endSeq }`，由日志推导 |
+| 保证日志一致的事务 | `compaction/start` → `compaction/summary` → `user/message` → `compaction/end` 协议，自带锁 |
+| 替换后仍能回读原文 | 基于完整日志的 `sessionQuery.readEvent()` 与 `traceEvent()` |
+| 可安全替换的边界 | `toolPairingBalancedBefore()` / `toolPairingBalancedAfter()` |
+| 让模型看到自身记忆压力 | `tokenMeter` 的计量与上下文压力 |
+
+因此本插件只是在既有服务之上叠加三块薄层：`context` 工具、继承 `BasicCompactionEngine` 的 `FreehandCompactionEngine`，以及一段 persona 提示词。它没有定义自己的存储格式，`lib/` 也完全没有引入 `fs`、`path` 或 `os`（只用了 `node:crypto` 生成压缩 ID）。
+
+与"让 Agent 自己维护一个笔记文件"相比，写入日志带来：
+
+- **没有需要同步的两份状态。** 笔记与被它替换的事件在同一个同步 tick 内写入，不会各自漂移。
+- **没有需要清理的残留。** 没有旁路文件、没有命名约定、工作区里不会留下过期笔记，会话结束后也不会有孤儿文件。
+- **持久性直接继承。** 笔记与会话其余部分一样，能跨会话恢复、分叉并在 Web 界面展示，因为它就是普通的会话事件。
+- **工作区文件面保持干净。** 工作记忆只通过 `context` 编辑，不经过 Shell，因此记忆管理永远不会与任务本身争抢文件。
+
+### 一次替换做了什么
+
+插件不做预先筛选。会话开始时工作上下文是完整的，模型逐字看到每一步。只有两种情况会让记忆变短，而且两者都不删除任何内容。
+
+`context(replace)` 在同一个同步 tick 内追加四个事件：`compaction/start`、`compaction/summary`、带 `surfaceOp: { op: 'replace', startSeq, endSeq }` 的 `user/message`，最后是 `compaction/end`。笔记会存两份，面向不同的读取者：
+
+| 事件 | 是否在工作上下文中 | 内容 |
+|---|---|---|
+| `compaction/summary` | 否 | 纯笔记，外加 `shadowedRange`、`shadowedSeqs`、`shadowedTokenCount`、`provider`、`model`，用于记账 |
+| `user/message`（检查点） | 是 | 封装成 `[Context note replacing seqs X-Y ...]` 并包在 `<context-note>` 中的笔记，即模型读到的内容 |
+
+DSH 仅根据日志推导工作上下文，因此替换是持久的状态变更，而不是每次请求时的过滤：之后每次请求都携带笔记、不再携带原文，跨会话恢复与分叉依然成立，即使插件未加载也如此。`compaction/*` 事件本身不是工作上下文事件，因此只留在日志里，不会进入模型请求。
+
+### 90% 压力守卫
+
+同一套协议，只是触发方式不同。`FreehandCompactionEngine` 继承 `BasicCompactionEngine`，后者在 `agent/pre-step` 评估压力：当预估 token 达到 `floor(min(0.9 × contextWindow, messageBudget − 16384))` 时，保留最近约 20,000 token 的原文，并通过一次额外的 `ctx.llm.stream()` 调用压缩更早的部分；该调用会重放会话自身的系统提示词、工具与前缀，以保住服务提供方的 KV 缓存。其检查点用 `<compacted-summary>` 而非 `<context-note>` 封装，原文同样留在同一份日志里。
+
+### 回读原文
+
+`context(read)` 针对完整日志而非工作上下文解析 `seq`，因此无论被替换过多少次，被遮蔽的事件都能读回；返回头会标明 `surface=... | replacedBy=... | replaces=[...]`。两类检查点都可按 `seq` 读取。
+
+### 磁盘只增不减
+
+全部状态都落在同一个文件 `~/.dsh/sessions/<项目>/<会话 ID>/session.v4.jsonl.zstd`，每行一个 JSON 事件。一次替换追加四个事件，不删除任何事件：替换一段 3,919 字节的区间后，日志反而增加约 1.3 kB。压缩节省的是上下文 token，不是存储空间。
 
 ## 保护机制与限制
 

@@ -4,13 +4,15 @@
 
 An opt-in DeepSeek Harness (DSH) bundle implementing a prototype of [Microsoft FreeHand](https://github.com/microsoft/FreeHand)'s core architecture: a minimal shell-first agent preset paired with **model-controlled working memory**.
 
+A session starts with its full working history in context. As work piles up, the model itself decides what to keep: it replaces noisy finished exchanges with its own concise notes and can reread any original on demand. Nothing is deleted, because the complete log stays addressable by `seq` -- compaction trades context tokens, not history.
+
 ## Install
 
 In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and select **Install**, then **Enable now**. Start a new session and choose **Freehand** in the preset picker. If you already use the development bundle `@local/dsh-freehand`, disable it before enabling the new package. Both register the `freehand` preset.
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.0`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.2`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -34,6 +36,57 @@ Editable source: [`docs/freehand-workflow.drawio`](./docs/freehand-workflow.draw
 ![Freehand agent loop](./docs/freehand-agent-loop.svg)
 
 ![Freehand context control](./docs/freehand-context-control.svg)
+
+## Implementation
+
+**No new file for the model to edit.** Freehand adds no notes file, scratch pad or sidecar of its own, and the agent generates none: a note is written straight into the session log DSH already keeps. This is deliberate — DSH's existing design already supplies everything model-controlled memory needs, so building a parallel store would have been extra machinery with no payoff.
+
+### Why DSH's design fits as it stands
+
+DSH already ships every primitive Freehand's memory model depends on, so the bundle only has to expose them as a tool:
+
+| Freehand needs | DSH already provides |
+|---|---|
+| a durable place to record an edit | the append-only session log |
+| a way to drop a span from the model's view without deleting it | `surfaceOp: { op: 'replace', startSeq, endSeq }`, folded from the log |
+| a transaction that keeps the log consistent | the `compaction/start` → `compaction/summary` → `user/message` → `compaction/end` protocol, with its own lock |
+| a way to reread an original after it was replaced | `sessionQuery.readEvent()` and `traceEvent()` over the full log |
+| safe boundaries for a replaced span | `toolPairingBalancedBefore()` / `toolPairingBalancedAfter()` |
+| the model seeing its own memory pressure | `tokenMeter` measurement and context pressure |
+
+The bundle is therefore three thin pieces over existing services — a `context` tool, a `FreehandCompactionEngine` extending `BasicCompactionEngine`, and a persona prompt. It defines no storage format of its own, and `lib/` imports no `fs`, `path` or `os` module at all (only `node:crypto`, for compaction ids).
+
+Compared with a separate notes file the agent maintains, writing into the log buys:
+
+- **Nothing to keep in sync.** A note and the events it replaces land in the same synchronous tick, so they cannot drift apart.
+- **Nothing to clean up.** No sidecar files, no naming conventions, no stale notes left in the workspace, no orphans after a session ends.
+- **Durability is inherited.** Notes survive resume, fork and Web UI display exactly as the rest of the session does, because they are ordinary session events.
+- **A clean workspace surface.** Working memory is edited through `context`, never through the shell, so memory management never competes with the task for files.
+
+### What a replacement does
+
+Nothing is pre-filtered. A session begins with the full working surface and the model sees every step verbatim; memory only shrinks when one of two things happens, and neither deletes anything.
+
+`context(replace)` appends four events in one synchronous tick: `compaction/start`, `compaction/summary`, a `user/message` carrying `surfaceOp: { op: 'replace', startSeq, endSeq }`, then `compaction/end`. The note is stored twice, for two different readers:
+
+| Event | On the surface? | Content |
+|---|---|---|
+| `compaction/summary` | no | the bare note plus `shadowedRange`, `shadowedSeqs`, `shadowedTokenCount`, `provider` and `model` — bookkeeping |
+| `user/message` (checkpoint) | yes | the note framed as `[Context note replacing seqs X-Y ...]` and wrapped in `<context-note>` — what the model reads |
+
+DSH folds the working surface from the log alone, so a replacement is a durable state change rather than a per-request filter: every later request carries the note and drops the original span, across resume and fork, even when the plugin is not loaded. `compaction/*` events are not surface events at all, so they stay in the log without ever reaching the model.
+
+### The 90% guard
+
+The same protocol, on an automatic trigger. `FreehandCompactionEngine` extends `BasicCompactionEngine`, which prices pressure on `agent/pre-step`: once estimated tokens reach `floor(min(0.9 × contextWindow, messageBudget − 16384))` it keeps roughly the newest 20,000 tokens verbatim and condenses everything older through one extra `ctx.llm.stream()` call that replays the conversation's own system prompt, tools and prefix so the provider's KV cache survives. Its checkpoint is framed with `<compacted-summary>` instead of `<context-note>`, and its originals stay in the same log.
+
+### Reading an original back
+
+`context(read)` resolves a `seq` against the full log rather than the surface, so shadowed events stay reachable however many replacements covered them; the header reports `surface=... | replacedBy=... | replaces=[...]`. Both kinds of checkpoint are readable by `seq`.
+
+### Disk only grows
+
+All of it lands in one file, `~/.dsh/sessions/<project>/<session-id>/session.v4.jsonl.zstd`, one JSON event per line. A replacement adds four events and removes none: replacing a 3,919-byte span adds about 1.3 kB to the log. Compaction saves context tokens, not storage.
 
 ## Guardrails and limitations
 
