@@ -91,7 +91,7 @@ async function publish(pkg) {
 }
 
 if (import.meta.main) {
-  const tag = process.env.GITHUB_REF_NAME
+  const tag = process.env.RELEASE_TAG ?? process.env.GITHUB_REF_NAME
   switch (process.argv[2]) {
     case 'publish': {
       const pkg = readJSON('package.json')

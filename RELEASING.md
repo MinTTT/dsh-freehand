@@ -1,6 +1,14 @@
 # Releasing Freehand
 
-The GitHub Actions workflow publishes stable `vX.Y.Z` tags from `main` to `@minttttt/dsh-freehand`. npm trusts the `release.yml` workflow in `MinTTT/dsh-freehand` through GitHub OIDC. Keep repository write access limited to trusted maintainers. The workflow needs no saved npm token.
+The GitHub Actions workflow publishes stable `vX.Y.Z` tags from `main` to `@minttttt/dsh-freehand`. Before publishing, configure `MinTTT/dsh-freehand` and `release.yml` as a [trusted publisher on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand/access) with **Allow npm publish**. Keep repository write access limited to trusted maintainers. The workflow uses GitHub OIDC and needs no saved npm token.
+
+## Publish an existing tag
+
+If a GitHub release was created before npm publication, open [Release Freehand](https://github.com/MinTTT/dsh-freehand/actions/workflows/release.yml) and choose **Run workflow** on `main`. Enter the existing tag, such as `v0.1.3`. Leave **Publish to npm** unchecked for a read-only run. The workflow verifies that the tag is in the history of `main`, that its version matches the manifest and that both checkouts produce byte-identical npm archives. It then tests the selected `main` revision on Windows and Ubuntu.
+
+When npm publishing is available, repeat the run with **Publish to npm** checked. The workflow keeps the existing tag, GitHub Release notes and assets. If the package has changed on `main`, the check stops the run. Use a new release version for changed package contents.
+
+## Publish a new version
 
 1. Start on a clean, up-to-date `main`. Run `npm test` against the installed DSH runtime.
 2. Run `npm version patch --no-git-tag-version` for a patch release. Use `minor` or `major` for a larger change. Update the tagged GitHub install examples in both READMEs. Keep `engines.dsh` within the tested range.
