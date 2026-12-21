@@ -1,0 +1,1 @@
+Run npm test in this workspace. The test output is deliberately noisy and contains repeated fixture failures. Diagnose the underlying defects in the checkpoint cache and service, modify the implementation files, and rerun npm test until it passes. Then inspect the final source and report the files changed and the verified result. Do not modify the test files.

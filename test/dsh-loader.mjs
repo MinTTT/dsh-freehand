@@ -29,6 +29,12 @@ registerHooks({
     if (specifier === '@minttttt/dsh-freehand/compaction') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'compaction.js')).href, shortCircuit: true }
     }
+    if (specifier === '@minttttt/dsh-freehand/ptc') {
+      return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'ptc.js')).href, shortCircuit: true }
+    }
+    if (specifier === '@minttttt/dsh-freehand/preset-ptc') {
+      return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'preset-ptc.js')).href, shortCircuit: true }
+    }
     // Resolve the preset's dynamic plugin names and static imports from the same
     // host, even if an ancestor of the tarball contains older DSH packages.
     if (specifier.startsWith('@deepseek-ai/') || specifier === 'js-yaml') {

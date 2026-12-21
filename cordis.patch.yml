@@ -15,9 +15,9 @@
               prefix: |-
                 You are a Freehand agent powered by the {{model}} model.
 
-                You have two tools: your shell tool to act in the workspace, and `context` to manage your own working memory.
+                You have the execution and memory tools exposed by this preset. Use their descriptions to work in the workspace and manage your own working memory.
 
-                - Solve tasks directly through the shell tool. Verify changes before replying.
+                - Solve tasks directly through the tools exposed by this preset. Verify changes before replying.
                 - Your working history is under your control. Use `context` to inspect what is currently in context, replace noisy completed exchanges with your own concise note, and reread any original event verbatim whenever you need to check a detail or question an earlier summary.
                 - When you replace a span, keep the facts you still need (exact file paths, line numbers, distinct errors, commands, identifiers) and note the original event seq numbers so you can reopen them later.
                 - Editing earlier history invalidates the provider's prefix cache from the replaced point forward, so prefer shortening exchanges that are genuinely noisy or finished rather than editing on every step.
@@ -59,3 +59,8 @@
                   presetId: freehand
                   restrictGlobalTools: true
                   statusLine: true
+# Experimental PTC preset. The plugin self-disables when the optional PTC registry
+# is unavailable, preserving compatibility with older DSH releases.
+- insert:
+    - id: preset-freehand-ptc-loader
+      name: '@minttttt/dsh-freehand/preset-ptc'

@@ -14,7 +14,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.1.3` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.0` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
@@ -28,6 +28,28 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
    - `context(action="read", seq=<seq>, offset=..., limit=...)` 按序号和范围读取当前会话中任一事件的原文片段，包括已被笔记替换的内容。
 4. **上下文压缩后端**。`@minttttt/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。默认采用类似官方 FreeHand 的自动策略：`auto: true`、`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`。DSH 在模型请求前检查上下文压力，超过 90% 时压缩较早的历史，保留最近 20,000 token 的原文，并预留 16,384 token 的余量；服务提供方确认上下文溢出时仍会尝试恢复。模型仍可通过 `context(replace)` 主动做更细粒度的替换，用户也可手动执行 `/compact`。
 5. **上下文用量提示**。Shell 输出会附带一行用量信息，让模型看到本次操作后上下文占用了多少空间，例如 `[freehand] context ~X / Y tokens (Z%) | N surface items`。
+默认工具面仍然是 Shell 加 `context`。如需在不改变默认行为的情况下加入指定的 DSH 工具，可在 `cordis.patch.yml` 的 `freehand-context-control` 中设置 `additionalTools`。
+
+```yaml
+config:
+  presetId: freehand
+  additionalTools:
+    - read
+    - write
+    - edit
+    - apply_patch
+    - glob
+    - grep
+```
+
+`additionalTools` 会在平台 Shell 和 `context` 的基础上扩展允许列表。这里填写的是模型可见的工具名，因此对应的 DSH 工具插件必须已经由宿主或本预设加载。这样暴露的工具仍是独立的 DSH 调用，每个结果都会作为单独的会话事件记录。
+
+Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成包含多个命令的 Shell 脚本，再由一次 Shell 调用执行它。DSH 工具属于进程内的结构化能力，Shell 脚本不会自动获得这些工具。需要批量调用结构化 DSH 工具时，应使用 DSH 的 PTC `run_code` 注册表。它只暴露一个程序入口，并在 TypeScript 程序中以 `tools.<name>(args)` 的形式提供选定工具。这是另一种执行模式，需要额外的 DSH 运行时组件。
+本仓库将这种模式作为独立的实验性 **Freehand PTC** 预设提供。宿主发布可选的 PTC 注册表时，该预设会自动出现在 DSH 预设选择器中。较旧的 DSH 宿主会保留普通 `Freehand` 预设，并跳过这个实验性条目。
+`n
+此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。PTC 注册表是可选的 peer 依赖，需要发布该注册表的 DSH 版本，目前为 `0.2.3-alpha.3` 或更高版本，并且宿主需要提供 TypeScript PTC 运行时。
+
+默认 Freehand 工具面会关闭委派能力。只需在 Freehand 工具控制配置中设置 nableSubagents: true，即可一次启用完整的委派工具族，包括 subagent、subagent_fork、list_agents、send_message、interrupt_agent 和 wait_agent。宿主仍需加载对应的 DSH subagent 插件。PTC 模式对程序绑定使用相同的开关。
 
 ## 工作流程
 
@@ -98,26 +120,11 @@ DSH 仅根据日志推导工作上下文，因此替换是持久的状态变更�
 
 ## 验证结果
 
-### 真实模型对比
+### 多缺陷基准测试
 
-在两份合成故障日志上，Freehand 允许模型编辑历史时，**总输入 token 数比 Standard 少 66%**。即使保留完整历史，Freehand 也已获得其中的大部分降幅。在同一 Freehand 预设下，与保留历史相比，允许模型编辑使**总输入再减少 3.3%，耗时增加 49%**。四组均答对了全部 8 道题。Freehand 自行编辑组的总输入比完整跑完的 Minimal 少 29.5%（182,760 对 259,243 token）。
+仓库现在包含一个兼容 Harbor 任务格式的紧凑调试任务，位于 [`benchmarks/tasks/checkpoint-cache`](./benchmarks/tasks/checkpoint-cache)。任务覆盖缓存版本隔离、过期边界和并发加载三个相互关联的缺陷，并通过隐藏检查器验证八个边界条件。
 
-所有试验均在 Windows 上通过 DSH 只读会话运行，模型路由为 `magpie / group/never-stuck`。两次 Minimal 试验均从空白对话开始，沿用原试验的两份 287 行日志、四轮提问、标准答案及每轮六分钟的时限。两个会话都收到了完整的 287 行日志。原试验的请求头显式设置了 `maxTokens` 为 458,752，Minimal 使用路由默认值。下表按组合计两个会话的数据。总输入包括从缓存读取的 token，耗时为各轮实际运行时间之和。
-
-| 试验条件 | 答对题数 | 模型调用次数 | 工具调用次数 | 总输入 token | 未缓存输入 token | 输出 token | 耗时 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Standard | 8/8 | 17 | 9 | 536,803 | 58,467 | 573 | 68.0 秒 |
-| Minimal | 8/8 | 15 | 7 | 259,243 | 18,475 | 640 | 107.3 秒 |
-| Freehand，要求保留历史 | 8/8 | 14 | 6 | 189,006 | 24,782 | 692 | 53.7 秒 |
-| Freehand，模型自行决定何时编辑 | 8/8 | 20 | 13 | 182,760 | 28,392 | 1,378 | 79.9 秒 |
-
-- **Minimal 环境设置。** DSH `0.2.2-rc.5` 的 Windows 持久 PowerShell 需要一个限定作用域的只读补丁才能返回完整日志：由 `prompt` 返回就绪标记，在受限语言模式下跳过 .NET 编码设置，并将单次结果上限设为 32,000 个字符。[试验环境补丁](./test/minimal-windows-readonly.patch)
-- **预设本身的开销**。读取日志前，Standard 的首次请求就包含 23,711 个 token，向模型提供了 97 个工具。Minimal 在两份日志上的首次请求均包含 10,458 个输入 token，提供 59 个工具。Freehand 编辑组的首次请求包含 6,665 个 token，只提供两个工具。各预设的提示词和运行时上下文也有差异。
-- **模型保留了什么**。在两次允许编辑的会话中，模型都把日志整理成一条笔记，记下三条错误及原始日志的位置。替换后，下一次请求的输入量在一份日志上从 14,798 降至 7,546 个 token，在另一份上从 14,783 降至 7,534 个。
-- **编辑的代价**。每份日志都多用了两次模型调用，分别用于列出历史和写入笔记。回答最后一道核查题时，两个编辑会话还都通过 PowerShell 重读了日志。合计来看，编辑节省了 6,246 个总输入 token，却多用了 3,610 个未缓存输入 token 和 686 个输出 token。实际费用取决于服务提供方的计价方式。对于更长的编程会话，编辑节省的开销何时能抵消额外调用，仍有待验证。
-
-Standard 和 Freehand 的原始结果见 DSH 会话 `session-57ab1187-1dca-469f-9c57-13585d28f110` 的第 7 轮。Minimal 的会话为 `session-f587a86a-4151-481b-ba29-b571f0331b3b`（A）和 `session-e8db5903-2e92-44d4-89d4-6196fcfdf368`（B）。
-
+首轮矩阵使用 GPT-6.3 Astra、DeepSeek Flash 和 Kimi K3.1 Pro，在 Standard、Freehand Shell 和 Freehand PTC 三种模式下运行。每个单元都通过了 8/8 个隐藏检查。详细结果见 [`docs/benchmark-hard-task.md`](./docs/benchmark-hard-task.md)。
 ### 自动化集成测试
 
 [DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) 在 Windows 和 Ubuntu 上分别测试最低支持版本 `0.2.2-rc.5`、npm 的 `latest` 和 `next` 版本。每个任务都会记录实际安装的版本。向 `main` 推送代码或提交拉取请求时会自动运行测试，每周一新加坡时间 08:00 也会定期运行。还可点击 **Run workflow** 手动触发。`next` 测试失败时，拉取请求仅显示预警，`main` 分支的工作流则会标记为失败，方便维护者排查上游变更。
@@ -128,22 +135,6 @@ Standard 和 Freehand 的原始结果见 DSH 会话 `session-57ab1187-1dca-469f-
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
 ```
 
-### 脚本化 A/B 对比
-
-两组使用同一份模拟日志，其中有 81 个测试套件失败。基线组保留完整日志。Freehand 组额外调用模型三次，分别列出历史、用笔记替换日志、回读一处细节。脚本根据请求大小估算 token 数，并模拟前缀缓存复用。计算加权输入量时，每个未缓存输入 token 的权重为 1，每个从缓存读取的 token 的权重为 0.1。
-
-| 后续步数 | 历史记录处理方式 | 模型调用次数 | 总输入 token | 未缓存输入 token | 加权输入量 |
-|---:|---|---:|---:|---:|---:|
-| 4 | 保留 | 6 | 25,286 | 5,266 | 7,268 |
-| 4 | 编辑 | 9 | 20,530 | 6,966 | 8,322 |
-| 16 | 保留 | 18 | 97,728 | 6,686 | 15,790 |
-| 16 | 编辑 | 21 | 54,730 | 8,580 | 13,195 |
-
-后续只有 4 步时，编辑虽然减少了总输入，但中断了部分前缀缓存的复用，还增加了模型调用，使加权输入量上升 14.5%。后续有 16 步时，更多请求受益于缩短的历史记录。在相同的缓存权重下，总输入减少了 44.0%，加权输入量减少了 16.4%。
-
-```pwsh
-node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs
-```
 ## 致谢
 
 本项目是 Freehand 设计在 DeepSeek Harness 上的独立实现，参考了以下两个项目：

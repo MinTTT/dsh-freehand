@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and sel
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.1.3`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.0`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -23,13 +23,34 @@ Installing this bundle adds a new **`Freehand`** (`id: freehand`) agent preset w
 Sessions on the `freehand` preset run with:
 
 1. **Short persona prompt** (`@deepseek-ai/dsh-persona` with `complete: true`, `includeRuntimeContext: false`): a concise ~155-word system prompt that hands control of both execution and working memory to the model.
-2. **One shell tool**: `pwsh` on Windows (`@deepseek-ai/dsh-tool-pwsh`) or `bash` on POSIX (`@deepseek-ai/dsh-tool-bash`), with background-job promotion disabled for a clean single-tool contract. Inherited global tools are restricted away for `freehand` agents.
+2. **One shell tool by default**: `pwsh` on Windows (`@deepseek-ai/dsh-tool-pwsh`) or `bash` on POSIX (`@deepseek-ai/dsh-tool-bash`), with background-job promotion disabled for a clean single-tool contract. Inherited global tools are restricted away unless selected through `additionalTools`.
 3. **One `context` tool** (`@minttttt/dsh-freehand`):
    - `context(action="list")` — shows a compact index of the current working surface (`seq`, role/kind, estimated tokens, protection status, short preview), valid balanced replaceable spans, and the current context meter.
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` — replaces a completed, tool-pairing-balanced span with the model's own concise note. Uses DSH's durable compaction event protocol (`compaction/start` -> `compaction/summary` -> `user/message` with `surfaceOp: { op: 'replace', startSeq, endSeq }` -> `compaction/end`), so the next model request drops the verbose span while keeping the full original log intact for replay, Web UI display, resume, and fork.
    - `context(action="read", seq=<seq>, offset=..., limit=...)` — retrieves a bounded verbatim excerpt of any event in the current session, including events already shadowed by an earlier replacement.
 4. **Freehand compaction backend** (`@minttttt/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with an official-FreeHand-style automatic policy: `auto: true`, `thresholdRatio: 0.9`, `headroomTokens: 16384`, and `retainTokens: 20000`. DSH checks pressure before model requests, summarizes older history after the 90% threshold, keeps the most recent 20,000 tokens verbatim, and reserves 16,384 tokens of headroom. Provider-confirmed overflow recovery remains a fallback. Deliberate `context(replace)` edits remain available for finer-grained model control, and `/compact` remains available when explicitly invoked by the user.
 5. **Compact status meter**: appends a one-line context meter (`[freehand] context ~X / Y tokens (Z%) | N surface items`) to shell tool results so the model sees memory growth as it works.
+The default surface stays shell plus `context`. Selected inherited DSH tools can be added without changing the default by setting `additionalTools` on `freehand-context-control` in `cordis.patch.yml`.
+
+```yaml
+config:
+  presetId: freehand
+  additionalTools:
+    - read
+    - write
+    - edit
+    - apply_patch
+    - glob
+    - grep
+```
+
+`additionalTools` augments the platform shell and `context` allowlist. The names are model-facing tool names, so the corresponding DSH tool plugins must already be mounted by the host or by this preset. Tools exposed this way are direct DSH calls and each result remains a separate session event.
+
+Microsoft FreeHand's one-tool contract uses the shell for batching. The model writes a multi-command shell script, and one shell invocation executes that script. A DSH tool is an in-process structured capability, so a shell script cannot call it automatically. For batched structured DSH calls, use DSH's PTC `run_code` registry. That exposes one program entry and makes selected DSH tools available as `tools.<name>(args)` bindings inside a TypeScript program. It is a separate execution mode with additional DSH runtime requirements.
+This repository exposes that mode as a separate experimental `Freehand PTC` preset. When the host publishes the optional PTC registry, the preset appears automatically in the DSH preset picker. Older DSH hosts keep the regular `Freehand` preset and omit the experimental entry.
+`n
+The model then sees only `run_code`. A program such as `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` can call the selected bindings in one outer tool call. Independent calls can overlap according to `maxParallelSubCalls`, while dependent calls can be sequenced with `await`. Every nested call still goes through DSH's tool pipeline and policy hooks. The PTC registry is an optional peer and requires a DSH release that publishes it, currently `0.2.3-alpha.3` or newer, plus the host's TypeScript PTC runtime.
+The default Freehand surface keeps delegation disabled. Set `enableSubagents: true` on the Freehand tool-control configuration to admit the complete delegation family together, including `subagent`, `subagent_fork`, `list_agents`, `send_message`, `interrupt_agent`, and `wait_agent`. The required DSH subagent plugins must be mounted by the host. PTC mode applies the same toggle to its program bindings.
 
 ## Workflow
 
@@ -100,26 +121,25 @@ All of it lands in one file, `~/.dsh/sessions/<project>/<session-id>/session.v4.
 
 ## Verification
 
-### Live model comparison
+### Hard multi-defect benchmark pilot
 
-Freehand used **66% fewer total input tokens than Standard** on two synthetic incident logs. Most of that reduction was already present with Freehand retaining the full history. Within Freehand, letting the model edit history saved a further **3.3% of total input** and took **49% longer**. All four conditions answered all eight questions correctly. Freehand with model-chosen edits used 29.5% fewer total input tokens than the completed Minimal run (182,760 versus 259,243).
+The repository now includes a compact Harbor-compatible task under [`benchmarks/tasks/checkpoint-cache`](./benchmarks/tasks/checkpoint-cache). It contains three interacting defects in revision isolation, expiration boundaries, and concurrent loading. The visible test emits repeated noisy failures, and a hidden grader checks eight edge cases while rejecting edits to the visible test file.
 
-All runs used read-only DSH sessions on `magpie / group/never-stuck` on Windows. The two Minimal runs started with empty conversations and used the original 287-row fixtures, four-turn prompts, answer key, and six-minute turn limit. Each session received all 287 log rows. The earlier sessions recorded an explicit `maxTokens` of 458,752 in their request headers. Minimal used the route default. Each table row sums two sessions. Total input includes cache reads. Active time sums the recorded turn durations.
+The first pilot matrix used one fresh workspace per condition and tested Standard DSH, Freehand shell-only, and Freehand PTC with GPT-6.3 Astra, DeepSeek Flash, and Kimi K3.1 Pro.
 
-| Condition | Correct | Model calls | Tool calls | Total input tokens | Uncached input tokens | Output tokens | Active time |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Standard | 8/8 | 17 | 9 | 536,803 | 58,467 | 573 | 68.0 s |
-| Minimal | 8/8 | 15 | 7 | 259,243 | 18,475 | 640 | 107.3 s |
-| Freehand, instructed to retain history | 8/8 | 14 | 6 | 189,006 | 24,782 | 692 | 53.7 s |
-| Freehand, model chooses when to edit | 8/8 | 20 | 13 | 182,760 | 28,392 | 1,378 | 79.9 s |
+| Model | Mode | Model steps | Outer calls | Uncached input | Cache read | Weighted input at 0.1x cache | Hidden checks |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GPT-6.3 Astra `xhigh` | Standard | 19 | 24 | 28,759 | 357,211 | 64,480 | 8/8 |
+| GPT-6.3 Astra `xhigh` | Freehand shell | 7 | 8 | 19,899 | 87,778 | 28,677 | 8/8 |
+| GPT-6.3 Astra `xhigh` | Freehand PTC | 16 | 15 | 22,639 | 231,235 | 45,762 | 8/8 |
+| DeepSeek Flash `max` | Standard | 7 | 12 | 48,067 | 52,992 | 53,366 | 8/8 |
+| DeepSeek Flash `max` | Freehand shell | 10 | 12 | 15,138 | 90,368 | 24,175 | 8/8 |
+| DeepSeek Flash `max` | Freehand PTC | 17 | 16 | 62,305 | 199,680 | 82,273 | 8/8 |
+| Kimi K3.1 Pro `max` | Standard | 14 | 19 | 1,936 | 187,392 | 20,675 | 8/8 |
+| Kimi K3.1 Pro `max` | Freehand shell | 7 | 7 | 1,222 | 46,336 | 5,856 | 8/8 |
+| Kimi K3.1 Pro `max` | Freehand PTC | 13 | 12 | 1,635 | 107,008 | 12,336 | 8/8 |
 
-- **Minimal setup.** DSH `0.2.2-rc.5`'s Windows persistent PowerShell needed a scoped read-only patch to return full log output: readiness marker from `prompt`, no .NET encoding setup in constrained language, and 32,000 characters per result. [Benchmark environment patch](./test/minimal-windows-readonly.patch)
-- **Preset overhead.** Before reading a log, Standard’s first request used 23,711 input tokens and advertised 97 tools. Minimal started at 10,458 tokens with 59 tools on both logs. Freehand’s editing run started at 6,665 tokens with two tools. The presets also differed in their prompts and runtime context.
-- **What the model kept.** In both editing runs, the model replaced the log with a note recording the three errors and a reference to the source. The next request shrank from 14,798 to 7,546 tokens on one log and from 14,783 to 7,534 on the other.
-- **What the edit cost.** Listing history and writing the note took two extra model calls per log. Both editing runs also reread the log through PowerShell for the final audit question. Across the two logs, editing saved 6,246 total input tokens but used 3,610 more uncached input tokens and 686 more output tokens. Provider pricing determines what that mix costs. The break-even point for longer coding sessions remains open.
-
-Turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110` records the original Standard and Freehand results. The Minimal runs were `session-f587a86a-4151-481b-ba29-b571f0331b3b` (A) and `session-e8db5903-2e92-44d4-89d4-6196fcfdf368` (B).
-
+The shell-only condition had the lowest weighted input for every model in this pilot. PTC completed every task and retained more model-facing program overhead. These are single pilot runs. The detailed report is [`docs/benchmark-hard-task.md`](./docs/benchmark-hard-task.md).
 ### Automated integration tests
 
 [DSH compatibility](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) runs on Windows and Ubuntu against the minimum supported DSH (`0.2.2-rc.5`) and the npm tags `latest` and `next`. Each job reports the exact version it installed. The checks run on pushes and pull requests to `main`, every Monday at 08:00 Singapore time, and on demand via **Run workflow**. Preview failures are advisory on pull requests and fail the workflow on `main` so maintainers can investigate upstream changes.
@@ -130,22 +150,6 @@ Turn 7 of DSH session `session-57ab1187-1dca-469f-9c57-13585d28f110` records the
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
 ```
 
-### Scripted A/B comparison
-
-Both runs receive the same simulated log of 81 failing suites. The baseline keeps it in history. Freehand spends three extra calls listing history, replacing the log with a note, and reading back one detail. The script estimates tokens from request size and simulates prefix-cache reuse. Weighted input counts each uncached token at 1× and each cache-read token at 0.1×.
-
-| Follow-up steps | History | Model calls | Total input tokens | Uncached input tokens | Weighted input |
-|---:|---|---:|---:|---:|---:|
-| 4 | Retained | 6 | 25,286 | 5,266 | 7,268 |
-| 4 | Edited | 9 | 20,530 | 6,966 | 8,322 |
-| 16 | Retained | 18 | 97,728 | 6,686 | 15,790 |
-| 16 | Edited | 21 | 54,730 | 8,580 | 13,195 |
-
-At four follow-up steps, editing lowered total input but raised weighted input by 14.5% because the edit interrupted prefix reuse and added model calls. At 16 steps, enough requests reused the shorter history to reduce total input by 44.0% and weighted input by 16.4% under the same cache assumption.
-
-```pwsh
-node --import ./test/dsh-loader.mjs ./test/benchmark-demo.mjs
-```
 ## Credits
 
 This bundle is an independent implementation of the FreeHand design for DeepSeek Harness. It builds on two projects:

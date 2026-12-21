@@ -39,13 +39,22 @@ import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import FsSandbox from '@deepseek-ai/dsh-fs-sandbox'
 import PwshSandbox from '@deepseek-ai/dsh-pwsh-sandbox'
 import BashSandbox from '@deepseek-ai/dsh-bash-sandbox'
+import PtcRuntimeNode from '@deepseek-ai/dsh-ptc-runtime-node'
 import UserApproval from '@deepseek-ai/dsh-user-approval'
 
 import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@minttttt/dsh-freehand/compaction'
 import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
 import { appendStatusLine } from '@minttttt/dsh-freehand'
+import { registerFreehandPtcPreset } from '@minttttt/dsh-freehand/preset-ptc'
 
 const PKG_ROOT = path.resolve(import.meta.dirname, '..')
+
+let FreehandPtcPlugin
+try {
+  FreehandPtcPlugin = await import('@minttttt/dsh-freehand/ptc')
+} catch {
+  // Older DSH releases do not publish the optional PTC registry.
+}
 
 /** Scripted deterministic LLM adapter that records every exact wire request. */
 class ScriptedLlmAdapter extends LlmAdapter {
@@ -159,7 +168,7 @@ function makeVerboseTestLog() {
 }
 
 /** Boot a minimal real DSH runtime backed by a temp JSONL sessions directory. */
-async function bootRuntime(handlers, { mountPresetRegistry = false, contextWindow = 100_000 } = {}) {
+async function bootRuntime(handlers, { mountPresetRegistry = false, mountPtcRuntime = false, contextWindow = 100_000 } = {}) {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'dsh-freehand-test-'))
   const sessionsDir = path.join(tmpDir, 'sessions')
 
@@ -194,6 +203,7 @@ async function bootRuntime(handlers, { mountPresetRegistry = false, contextWindo
       [FsSandbox, { cwd: tmpDir }],
       [WorkingDirectory],
       process.platform === 'win32' ? [PwshSandbox] : [BashSandbox, { timeoutMs: 30_000 }],
+      ...(mountPtcRuntime ? [[PtcRuntimeNode]] : []),
       [AgentPresetRegistry, { default: 'standard' }],
     ]
     for (const [plugin, config] of presetPlugins) {
@@ -553,6 +563,123 @@ test('guardrails: rejects unbalanced cuts, protected items, non-shrinking notes,
   }
 })
 
+test('additionalTools exposes selected inherited tools while preserving the default Freehand surface', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    registerMockTools(ctx, 'probe output')
+    await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      additionalTools: ['mock_shell'],
+      statusLine: false,
+    }).await()
+
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-additional-tools-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    try {
+      const names = (ctx.tools.getAll(handle.agent) ?? []).map((tool) => tool.name).sort()
+      assert.deepEqual(names, ['context', 'mock_shell'])
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+test('optional PTC Freehand mode registers as a selectable preset and batches selected DSH tools through run_code', { skip: !FreehandPtcPlugin }, async () => {
+  const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true, mountPtcRuntime: true })
+  try {
+    registerMockTools(ctx, 'probe output')
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    assert.equal(await registerFreehandPtcPreset(ctx), true)
+    const roster = await ctx.agentPresets.list()
+    const ptcPreset = roster.find((row) => row.id === 'freehand-ptc')
+    assert.ok(ptcPreset, 'Freehand PTC preset should be registered')
+    assert.equal(ptcPreset.broken, undefined, `Freehand PTC preset should be healthy: ${ptcPreset.broken}`)
+
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-ptc-integration-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+      setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'freehand-ptc') },
+    })
+    try {
+      assert.deepEqual(ctx.tools.getAll(handle.agent).map((tool) => tool.name), ['run_code'])
+      const shellName = process.platform === 'win32' ? 'pwsh' : 'bash'
+      const shellCommand = process.platform === 'win32' ? 'Write-Output probe' : 'printf probe'
+      const code = `inspect(await tools.context({ action: "list" })); inspect(await tools["${shellName}"]({ command: ${JSON.stringify(shellCommand)}, description: "Run a probe command" }))`
+      const result = await ctx.tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id: ToolCallId('ptc-integration-call'),
+          name: 'run_code',
+          arguments: JSON.stringify({
+            code,
+            description: 'List context and run probe',
+          }),
+        }],
+        signal: new AbortController().signal,
+        agent: handle.agent,
+      })
+      const output = result.results[0].result.content.map((block) => block.text ?? '').join('')
+      assert.equal(result.results[0].result.isError, false, JSON.stringify(result.results[0].result.content))
+      assert.match(output, /Working surface/)
+      assert.match(output, /probe/)
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+test('enableSubagents admits the complete delegation tool family as one capability', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    registerMockTools(ctx, 'probe output')
+    for (const name of ['subagent', 'subagent_fork', 'list_subagent_models', 'list_agents', 'send_message', 'interrupt_agent', 'wait_agent']) {
+      ctx.tools.register(defineTool({
+        name,
+        description: `Mock ${name} delegation capability.`,
+        parameters: {},
+        output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+        async execute() { return 'ok' },
+      }))
+    }
+    await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      allowedTools: ['mock_shell', 'context'],
+      enableSubagents: true,
+      statusLine: false,
+    }).await()
+
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-subagent-toggle-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    try {
+      const names = ctx.tools.getAll(handle.agent).map((tool) => tool.name).sort()
+      assert.deepEqual(names, [
+        'context',
+        'interrupt_agent',
+        'list_agents',
+        'list_subagent_models',
+        'mock_shell',
+        'send_message',
+        'subagent',
+        'subagent_fork',
+        'wait_agent',
+      ])
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
 test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistry with zero leaks and scopes tools across create + switch', async () => {
   const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true })
   try {
