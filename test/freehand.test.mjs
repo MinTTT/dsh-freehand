@@ -580,7 +580,8 @@ test('additionalTools exposes selected inherited tools while preserving the defa
       agentOptions: { provider: 'scripted', model: 'mock-model' },
     })
     try {
-      const names = (ctx.tools.getAll(handle.agent) ?? []).map((tool) => tool.name).sort()
+      const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      const names = definitions.map((tool) => tool.name).sort()
       assert.deepEqual(names, ['context', 'mock_shell'])
     } finally {
       await handle.dispose()
@@ -606,7 +607,8 @@ test('optional PTC Freehand mode registers as a selectable preset and batches se
       setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'freehand-ptc') },
     })
     try {
-      assert.deepEqual(ctx.tools.getAll(handle.agent).map((tool) => tool.name), ['run_code'])
+      const visibleDefinitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      assert.deepEqual(visibleDefinitions.map((tool) => tool.name), ['run_code'])
       const shellName = process.platform === 'win32' ? 'pwsh' : 'bash'
       const shellCommand = process.platform === 'win32' ? 'Write-Output probe' : 'printf probe'
       const code = `inspect(await tools.context({ action: "list" })); inspect(await tools["${shellName}"]({ command: ${JSON.stringify(shellCommand)}, description: "Run a probe command" }))`
@@ -661,7 +663,8 @@ test('enableSubagents admits the complete delegation tool family as one capabili
       agentOptions: { provider: 'scripted', model: 'mock-model' },
     })
     try {
-      const names = ctx.tools.getAll(handle.agent).map((tool) => tool.name).sort()
+      const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      const names = definitions.map((tool) => tool.name).sort()
       assert.deepEqual(names, [
         'context',
         'interrupt_agent',
