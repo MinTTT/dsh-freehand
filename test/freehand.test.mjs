@@ -46,6 +46,8 @@ import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@mintt
 import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
 import { appendStatusLine } from '@minttttt/dsh-freehand'
 import { registerFreehandPtcPreset } from '@minttttt/dsh-freehand/preset-ptc'
+import { buildToolCatalog } from '@minttttt/dsh-freehand/tool-catalog'
+import { TYPERT_REMOTE } from '@minttttt/dsh-freehand/tool-catalog.remote'
 import * as FreehandSettingsPlugin from '@minttttt/dsh-freehand/settings'
 
 const PKG_ROOT = path.resolve(import.meta.dirname, '..')
@@ -564,6 +566,36 @@ test('guardrails: rejects unbalanced cuts, protected items, non-shrinking notes,
   }
 })
 
+test('tool catalog Remote contribution exposes a mountable catalog endpoint', () => {
+  const descriptor = TYPERT_REMOTE.descriptors.find(item => item.id.endsWith('#freehandTools/catalog'))
+  assert.ok(descriptor)
+  assert.equal(TYPERT_REMOTE.package, '@minttttt/dsh-freehand')
+  assert.equal(descriptor.namespace, 'freehandTools')
+  assert.equal(descriptor.method, 'catalog')
+  assert.deepEqual(descriptor.result.create().parse({ groups: [] }), { groups: [] })
+})
+test('tool catalog groups live DSH and MCP entries and omits built-in capabilities', () => {
+  const catalog = buildToolCatalog([
+    { name: 'pwsh', description: 'Run PowerShell.' },
+    { name: 'context', description: 'Inspect working memory.' },
+    { name: 'subagent', description: 'Delegate work.' },
+    { name: 'search_files', description: 'Search files.' },
+    { name: 'mcp__demo__search', description: 'Search the demo server.' },
+    { name: 'mcp__demo__open', description: 'Open a demo result.' },
+    { name: 'mcp__other__lookup', description: 'Look up another server.' },
+  ])
+
+  assert.deepEqual(catalog.groups.map(group => group.label), [
+    'DSH tools',
+    'MCP server: demo',
+    'MCP server: other',
+  ])
+  assert.deepEqual(catalog.groups[0].tools.map(tool => tool.name), ['search_files'])
+  assert.deepEqual(catalog.groups[1].tools.map(tool => tool.name), [
+    'mcp__demo__open',
+    'mcp__demo__search',
+  ])
+})
 test('additionalTools exposes selected inherited tools while preserving the default Freehand surface', async () => {
   const { ctx, cleanup } = await bootRuntime([])
   try {
