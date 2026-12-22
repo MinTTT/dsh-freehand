@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and sel
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.5`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.6`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -24,13 +24,13 @@ Sessions on the `freehand` preset run with:
 
 1. **Short persona prompt** (`@deepseek-ai/dsh-persona` with `complete: true`, `includeRuntimeContext: false`): a concise ~155-word system prompt that hands control of both execution and working memory to the model.
 2. **One shell tool by default**: `pwsh` on Windows (`@deepseek-ai/dsh-tool-pwsh`) or `bash` on POSIX (`@deepseek-ai/dsh-tool-bash`), with background-job promotion disabled for a clean single-tool contract. Inherited global tools are restricted away unless selected through `additionalTools`.
-3. **One `context` tool** (`@minttttt/dsh-freehand`):
+3. **One `context` tool** (`@minttttt/dsh-freehand/context-control`):
    - `context(action="list")` — shows a compact index of the current working surface (`seq`, role/kind, estimated tokens, protection status, short preview), valid balanced replaceable spans, and the current context meter.
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` — replaces a completed, tool-pairing-balanced span with the model's own concise note. Uses DSH's durable compaction event protocol (`compaction/start` -> `compaction/summary` -> `user/message` with `surfaceOp: { op: 'replace', startSeq, endSeq }` -> `compaction/end`), so the next model request drops the verbose span while keeping the full original log intact for replay, Web UI display, resume, and fork.
    - `context(action="read", seq=<seq>, offset=..., limit=...)` — retrieves a bounded verbatim excerpt of any event in the current session, including events already shadowed by an earlier replacement.
 4. **Freehand compaction backend** (`@minttttt/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with an official-FreeHand-style automatic policy: `auto: true`, `thresholdRatio: 0.9`, `headroomTokens: 16384`, and `retainTokens: 20000`. DSH checks pressure before model requests, summarizes older history after the 90% threshold, keeps the most recent 20,000 tokens verbatim, and reserves 16,384 tokens of headroom. Provider-confirmed overflow recovery remains a fallback. Deliberate `context(replace)` edits remain available for finer-grained model control, and `/compact` remains available when explicitly invoked by the user.
 5. **Compact status meter**: appends a one-line context meter (`[freehand] context ~X / Y tokens (Z%) | N surface items`) to shell tool results so the model sees memory growth as it works.
-The default surface stays shell plus `context`. Open the Freehand row in **Plugins** and choose **Configure** to use the settings card. It discovers the tools currently provided by the DSH host, groups DSH tools and MCP tools by server, and exposes them as exact-name checkboxes. The card also has an **Enable subagents** toggle. Changes are staged until you click **Save**.
+The default surface stays shell plus `context`. Freehand exposes its settings page in two places: **Settings → Freehand** in the DSH Settings sidebar, and **Plugins → Freehand context preset**, where the `freehand-settings` row jumps to that page. The page discovers the tools currently provided by the DSH host and presents summarized capability checkboxes with descriptions: one **MCP server: `<name>`** item per connected MCP server and package-name items (such as `@deepseek-ai/dsh-tool-agent-team`) for tool packages. It also has an **Enable subagents** toggle. Changes are staged until you click **Save**.
 
 ```yaml
 config:

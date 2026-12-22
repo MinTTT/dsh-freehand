@@ -27,7 +27,7 @@ registerHooks({
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'index.js')).href, shortCircuit: true }
     }
     if (specifier === '@minttttt/dsh-freehand/context-control') {
-      return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'index.js')).href, shortCircuit: true }
+      return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'context-control.js')).href, shortCircuit: true }
     }
     if (specifier === '@minttttt/dsh-freehand/compaction') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'compaction.js')).href, shortCircuit: true }

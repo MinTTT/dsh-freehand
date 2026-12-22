@@ -1,12 +1,8 @@
-- insert:
-    - id: freehand-client
-      name: './lib/browser.js'
-
 # Freehand agent preset: a minimal shell + model-controlled working memory prototype.
 # Installs as a separate preset (`freehand`) without altering shipped presets.
 - insert:
     - id: freehand-settings
-      name: '@minttttt/dsh-freehand/settings'
+      name: '@minttttt/dsh-freehand'
       config:
         id: freehand
         name: Freehand
@@ -58,7 +54,7 @@
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: freehand-context-control
-                name: '@minttttt/dsh-freehand'
+                name: '@minttttt/dsh-freehand/context-control'
                 config:
                   presetId: freehand
                   restrictGlobalTools: true

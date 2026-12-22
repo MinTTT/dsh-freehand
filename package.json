@@ -1,6 +1,6 @@
 {
   "name": "@minttttt/dsh-freehand",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "author": "minttttt",
   "repository": {
     "type": "git",
@@ -25,6 +25,7 @@
   "type": "module",
   "exports": {
     ".": "./lib/index.js",
+    "./context-control": "./lib/context-control.js",
     "./tool-catalog": "./lib/tool-catalog.js",
     "./tool-catalog.remote": "./lib/tool-catalog.remote.js",
     "./client": "./lib/client.js",
@@ -32,7 +33,6 @@
     "./ptc": "./lib/ptc.js",
     "./preset-ptc": "./lib/preset-ptc.js",
     "./settings": "./lib/settings.js",
-    "./browser": "./lib/browser.js",
     "./locale/*.json": "./locale/*.json",
     "./compaction/locale/*.json": "./locale/compaction/*.json",
     "./icon": "./icon.svg",
@@ -59,7 +59,8 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-ui-primitives"
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-settings-general"
       ]
     }
   },

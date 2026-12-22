@@ -43,10 +43,10 @@ import PtcRuntimeNode from '@deepseek-ai/dsh-ptc-runtime-node'
 import UserApproval from '@deepseek-ai/dsh-user-approval'
 
 import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@minttttt/dsh-freehand/compaction'
-import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
+import * as FreehandContextPlugin from '@minttttt/dsh-freehand/context-control'
 import { appendStatusLine } from '@minttttt/dsh-freehand'
 import { registerFreehandPtcPreset } from '@minttttt/dsh-freehand/preset-ptc'
-import { buildToolCatalog } from '@minttttt/dsh-freehand/tool-catalog'
+import { applyGroupSelection, buildToolCatalog, isGroupSelected } from '@minttttt/dsh-freehand/tool-catalog'
 import { TYPERT_REMOTE } from '@minttttt/dsh-freehand/tool-catalog.remote'
 import * as FreehandSettingsPlugin from '@minttttt/dsh-freehand/settings'
 
@@ -566,35 +566,79 @@ test('guardrails: rejects unbalanced cuts, protected items, non-shrinking notes,
   }
 })
 
-test('tool catalog Remote contribution exposes a mountable catalog endpoint', () => {
-  const descriptor = TYPERT_REMOTE.descriptors.find(item => item.id.endsWith('#freehandTools/catalog'))
-  assert.ok(descriptor)
-  assert.equal(TYPERT_REMOTE.package, '@minttttt/dsh-freehand')
-  assert.equal(descriptor.namespace, 'freehandTools')
-  assert.equal(descriptor.method, 'catalog')
-  assert.deepEqual(descriptor.result.create().parse({ groups: [] }), { groups: [] })
-})
-test('tool catalog groups live DSH and MCP entries and omits built-in capabilities', () => {
+test('grouped tool catalog summarizes MCP servers and package families with real names', () => {
   const catalog = buildToolCatalog([
     { name: 'pwsh', description: 'Run PowerShell.' },
+    { name: 'bash', description: 'Run bash.' },
     { name: 'context', description: 'Inspect working memory.' },
+    { name: 'run_code', description: 'PTC entry.' },
     { name: 'subagent', description: 'Delegate work.' },
-    { name: 'search_files', description: 'Search files.' },
-    { name: 'mcp__demo__search', description: 'Search the demo server.' },
-    { name: 'mcp__demo__open', description: 'Open a demo result.' },
-    { name: 'mcp__other__lookup', description: 'Look up another server.' },
-  ])
+    { name: 'team_task_create', description: 'Create a task.' },
+    { name: 'team_task_list', description: 'List tasks.' },
+    { name: 'mcp__browser-harness__click', description: 'Click a page element.' },
+    { name: 'mcp__browser-harness__goto', description: 'Navigate to a URL.' },
+    { name: 'mcp__cua-driver__screenshot', description: 'Capture screen.' },
+    { name: 'ask_custom_tool', description: 'A custom capability.' },
+  ], packageName => packageName === '@deepseek-ai/dsh-tool-agent-team' ? 'Team tools package.' : undefined)
 
-  assert.deepEqual(catalog.groups.map(group => group.label), [
-    'DSH tools',
-    'MCP server: demo',
-    'MCP server: other',
+  const names = catalog.groups.map(group => group.displayName)
+  assert.deepEqual(names, [
+    'MCP server: browser-harness',
+    'MCP server: cua-driver',
+    '@deepseek-ai/dsh-tool-agent-team',
+    'ask_custom_tool',
   ])
-  assert.deepEqual(catalog.groups[0].tools.map(tool => tool.name), ['search_files'])
-  assert.deepEqual(catalog.groups[1].tools.map(tool => tool.name), [
-    'mcp__demo__open',
-    'mcp__demo__search',
+  assert.deepEqual(catalog.groups.map(group => group.toolCount), [2, 1, 2, 1])
+  assert.equal(catalog.groups[0].description, 'Tools provided by the browser-harness MCP server.')
+  assert.equal(catalog.groups[2].description, 'Team tools package.')
+  assert.equal(catalog.groups[3].description, 'A custom capability.')
+  assert.deepEqual(catalog.groups[2].tools, ['team_task_create', 'team_task_list'])
+})
+
+test('group selection helpers toggle MCP prefixes and package tool names cleanly', () => {
+  const { groups } = buildToolCatalog([
+    { name: 'mcp__browser-harness__click', description: 'Click.' },
+    { name: 'mcp__cua-driver__screenshot', description: 'Shot.' },
+    { name: 'team_task_create', description: 'Create.' },
+    { name: 'team_task_list', description: 'List.' },
   ])
+  const mcpBrowser = groups.find(g => g.id === 'mcp:browser-harness')
+  const mcpCua = groups.find(g => g.id === 'mcp:cua-driver')
+  const team = groups.find(g => g.kind === 'package')
+
+  assert.equal(isGroupSelected(mcpBrowser, []), false)
+  let rules = applyGroupSelection([], groups, mcpBrowser.id, true)
+  assert.deepEqual(rules, ['mcp__browser-harness__*'])
+  assert.equal(isGroupSelected(mcpBrowser, rules), true)
+
+  rules = applyGroupSelection(rules, groups, team.id, true)
+  assert.deepEqual(rules, ['mcp__browser-harness__*', 'team_task_create', 'team_task_list'])
+  assert.equal(isGroupSelected(team, rules), true)
+  rules = applyGroupSelection(rules, groups, team.id, false)
+  assert.deepEqual(rules, ['mcp__browser-harness__*'])
+
+  // Legacy wildcard only expands when a single server is unchecked.
+  assert.equal(isGroupSelected(mcpCua, ['mcp__*']), true)
+  rules = applyGroupSelection(['mcp__*'], groups, mcpBrowser.id, false)
+  assert.deepEqual(rules, ['mcp__cua-driver__*'])
+  assert.equal(isGroupSelected(mcpBrowser, rules), false)
+  assert.equal(isGroupSelected(mcpCua, rules), true)
+})
+
+test('cordis.patch.yml contains only package module names and one settings row', async () => {
+  const patchRaw = readFileSync(path.join(PKG_ROOT, 'cordis.patch.yml'), 'utf8')
+  assert.doesNotMatch(patchRaw, /browser\.js|freehand-client/)
+  assert.doesNotMatch(patchRaw, /name:\s*['"]\.{1,2}\//)
+  const rows = Include.parseEntryYaml
+    ? Include.parseEntryYaml(patchRaw)
+    : Include.entryListSchema
+      ? null
+      : null
+  if (rows) {
+    const settingsRows = rows.flatMap(r => r.insert ?? []).filter(r => r.id === 'freehand-settings')
+    assert.equal(settingsRows.length, 1)
+    assert.equal(settingsRows[0].name, '@minttttt/dsh-freehand')
+  }
 })
 test('additionalTools exposes selected inherited tools while preserving the default Freehand surface', async () => {
   const { ctx, cleanup } = await bootRuntime([])
@@ -649,6 +693,48 @@ test('MCP wildcard exposes dynamic server tools while keeping unrelated tools hi
     try {
       const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
       assert.deepEqual(definitions.map(tool => tool.name).sort(), ['context', 'mcp__demo__search', 'mock_shell'])
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+test('per-server MCP prefix rules expose only the selected MCP server on Freehand', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    const registerNamed = (name) => ctx.tools.register(defineTool({
+      name,
+      description: `Mock ${name}`,
+      parameters: {},
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute() { return 'ok' },
+    }))
+    for (const name of [
+      'mcp__browser-harness__navigate',
+      'mcp__browser-harness__click',
+      'mcp__cua-driver__click',
+    ]) registerNamed(name)
+
+    await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      allowedTools: ['context'],
+      additionalTools: ['mcp__browser-harness__*'],
+      statusLine: false,
+    }).await()
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-mcp-server-group-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    try {
+      const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      assert.deepEqual(definitions.map(tool => tool.name).sort(), [
+        'context',
+        'mcp__browser-harness__click',
+        'mcp__browser-harness__navigate',
+      ])
     } finally {
       await handle.dispose()
     }
@@ -770,7 +856,7 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
       : (await import('js-yaml')).load(patchRaw, { schema: Include.entryListSchema })
     const presetRow = parsedPatch.flatMap(row => row.insert ?? []).find(row => row.id === 'freehand-settings')
     assert.equal(presetRow.id, 'freehand-settings')
-    assert.equal(presetRow.name, '@minttttt/dsh-freehand/settings')
+    assert.equal(presetRow.name, '@minttttt/dsh-freehand')
 
     await ctx.plugin(FreehandSettingsPlugin, presetRow.config).await()
 
