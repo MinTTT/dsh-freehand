@@ -1,6 +1,6 @@
 {
   "name": "@minttttt/dsh-freehand",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "minttttt",
   "repository": {
     "type": "git",
@@ -25,9 +25,12 @@
   "type": "module",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./compaction": "./lib/compaction.js",
     "./ptc": "./lib/ptc.js",
     "./preset-ptc": "./lib/preset-ptc.js",
+    "./settings": "./lib/settings.js",
+    "./browser": "./lib/browser.js",
     "./locale/*.json": "./locale/*.json",
     "./compaction/locale/*.json": "./locale/compaction/*.json",
     "./icon": "./icon.svg",
@@ -46,6 +49,15 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
     }
   },
   "peerDependenciesMeta": {
@@ -58,6 +70,7 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/cordis-plugin-include": "~1.2.1",
     "@deepseek-ai/dsh-agent": ">=0.2.2-rc.1",
     "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.2-rc.1",
     "@deepseek-ai/dsh-compaction": ">=0.2.2-rc.1",

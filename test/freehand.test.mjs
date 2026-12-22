@@ -46,6 +46,7 @@ import FreehandCompactionEngine, { collectProtectedSurfaceReasons } from '@mintt
 import * as FreehandContextPlugin from '@minttttt/dsh-freehand'
 import { appendStatusLine } from '@minttttt/dsh-freehand'
 import { registerFreehandPtcPreset } from '@minttttt/dsh-freehand/preset-ptc'
+import * as FreehandSettingsPlugin from '@minttttt/dsh-freehand/settings'
 
 const PKG_ROOT = path.resolve(import.meta.dirname, '..')
 
@@ -590,6 +591,39 @@ test('additionalTools exposes selected inherited tools while preserving the defa
     await cleanup()
   }
 })
+test('MCP wildcard exposes dynamic server tools while keeping unrelated tools hidden', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    registerMockTools(ctx, 'probe output')
+    ctx.tools.register(defineTool({
+      name: 'mcp__demo__search',
+      description: 'A mock MCP server tool.',
+      parameters: {},
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute() { return 'mcp result' },
+    }))
+    await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      allowedTools: ['mock_shell', 'context'],
+      additionalTools: ['mcp__*'],
+      statusLine: false,
+    }).await()
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-mcp-wildcard-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    try {
+      const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      assert.deepEqual(definitions.map(tool => tool.name).sort(), ['context', 'mcp__demo__search', 'mock_shell'])
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
 test('optional PTC Freehand mode registers as a selectable preset and batches selected DSH tools through run_code', { skip: !FreehandPtcPlugin }, async () => {
   const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true, mountPtcRuntime: true })
   try {
@@ -702,11 +736,11 @@ test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistr
     const parsedPatch = Include.parseEntryYaml
       ? Include.parseEntryYaml(patchRaw)
       : (await import('js-yaml')).load(patchRaw, { schema: Include.entryListSchema })
-    const presetRow = parsedPatch[0].insert[0]
-    assert.equal(presetRow.id, 'preset-freehand')
-    assert.equal(presetRow.name, '@deepseek-ai/dsh-agent-preset')
+    const presetRow = parsedPatch.flatMap(row => row.insert ?? []).find(row => row.id === 'freehand-settings')
+    assert.equal(presetRow.id, 'freehand-settings')
+    assert.equal(presetRow.name, '@minttttt/dsh-freehand/settings')
 
-    await ctx.plugin(AgentPresetPlugin, presetRow.config).await()
+    await ctx.plugin(FreehandSettingsPlugin, presetRow.config).await()
 
     // Verify preset roster & zero leaked services / zero broken diagnostics.
     const roster = await ctx.agentPresets.list()
