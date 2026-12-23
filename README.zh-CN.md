@@ -14,7 +14,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.7` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.8` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
@@ -46,10 +46,16 @@ config:
 
 Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成包含多个命令的 Shell 脚本，再由一次 Shell 调用执行它。DSH 工具属于进程内的结构化能力，Shell 脚本不会自动获得这些工具。需要批量调用结构化 DSH 工具时，应使用 DSH 的 PTC `run_code` 注册表。它只暴露一个程序入口，并在 TypeScript 程序中以 `tools.<name>(args)` 的形式提供选定工具。这是另一种执行模式，需要额外的 DSH 运行时组件。
 本仓库将这种模式作为独立的实验性 **Freehand PTC** 预设提供。宿主发布可选的 PTC 注册表时，该预设会自动出现在 DSH 预设选择器中。较旧的 DSH 宿主会保留普通 `Freehand` 预设，并跳过这个实验性条目。
-`n
+
 此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。PTC 注册表是可选的 peer 依赖，需要发布该注册表的 DSH 版本，目前为 `0.2.3-alpha.3` 或更高版本，并且宿主需要提供 TypeScript PTC 运行时。
 
-默认 Freehand 工具面会关闭委派能力。只需在 Freehand 工具控制配置中设置 nableSubagents: true，即可一次启用完整的委派工具族，包括 subagent、subagent_fork、list_agents、send_message、interrupt_agent 和 wait_agent。宿主仍需加载对应的 DSH subagent 插件。PTC 模式对程序绑定使用相同的开关。
+### 启用子智能体
+
+委派功能默认关闭。在 **设置 → Freehand** 中打开 **启用子智能体** 并点击 **保存**，两个预设都会在模型下一次请求时应用更改。从旧版升级后，请新建会话以使用新版预设。
+
+在标准 DSH Web 配置中，Freehand 使用宿主的子智能体服务及其 `spawn` 和 `fork` 后端，仅在 Freehand 预设内加载 `subagent`、`subagent_fork`、`list_subagent_models`、`list_agents`、`send_message` 和 `wait_agent`。无需在宿主中全局启用这些工具。与 Web 预设一致，`interrupt_agent` 默认关闭。如果自定义宿主已提供委派工具，Freehand 会沿用宿主的选择，包括宿主已启用的 `interrupt_agent`。
+
+在 Freehand PTC 中，模型只能直接调用 `run_code`。DSH 会在父智能体和子智能体的提示词中列出可用的 `tools.*` 函数签名。委派后端或已选 MCP 服务发生变化时，后续步骤会使用更新后的工具绑定。
 
 ## 工作流程
 
@@ -129,7 +135,7 @@ DSH 仅根据日志推导工作上下文，因此替换是持久的状态变更�
 
 [DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) 在 Windows 和 Ubuntu 上分别测试最低支持版本 `0.2.2-rc.5`、npm 的 `latest` 和 `next` 版本。每个任务都会记录实际安装的版本。向 `main` 推送代码或提交拉取请求时会自动运行测试，每周一新加坡时间 08:00 也会定期运行。还可点击 **Run workflow** 手动触发。`next` 测试失败时，拉取请求仅显示预警，`main` 分支的工作流则会标记为失败，方便维护者排查上游变更。
 
-在 DSH `0.2.2-rc.5` 和 `0.3.0-rc.1` 上使用脚本驱动的模型适配器运行，**8 项测试全部通过**。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
+测试使用脚本驱动的模型适配器和真实的 DSH 智能体，覆盖两个预设的委派功能、子智能体收到的工具声明和工具提供方的动态变更。宿主提供可选的 PTC 注册表时，还会运行 PTC 测试。测试确认下一次模型请求会使用替换后的笔记，原始输出仍可回读，恢复或分叉会话后仍保留编辑结果。测试还覆盖无效替换的拒绝、已有笔记的再次合并、官方风格自动压缩默认值、上下文压力超过 90% 时的自动压缩、切换预设时的工具可见性、Shell 退出状态标记、token 计数，以及读取越界后的恢复。
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs

@@ -1,6 +1,6 @@
 {
   "name": "@minttttt/dsh-freehand",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "author": "minttttt",
   "repository": {
     "type": "git",
@@ -86,6 +86,8 @@
     "@deepseek-ai/dsh-token-meter": ">=0.2.2-rc.1",
     "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1",
     "@deepseek-ai/dsh-tool-registry-ptc": ">=0.2.3-alpha.3",
+    "@deepseek-ai/dsh-tool-subagent": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-subagent-control": ">=0.2.2-rc.5",
     "@deepseek-ai/schemastery": "~3.19.0",
     "@deepseek-ai/dsh-typert-protocol": ">=0.2.2-rc.5"
   }

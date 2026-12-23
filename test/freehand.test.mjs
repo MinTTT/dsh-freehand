@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { Context } from '@deepseek-ai/cordis'
+import { updateVolatile } from '@deepseek-ai/cosmokit'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
 import * as Include from '@deepseek-ai/cordis-plugin-include'
@@ -27,6 +28,10 @@ import SystemPromptService from '@deepseek-ai/dsh-system-prompt'
 import ToolsService, { defineTool } from '@deepseek-ai/dsh-tools'
 import { nativeTools, sessionPlugins } from './dsh-runtime.mjs'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
+import SubagentRuntime from '@deepseek-ai/dsh-subagent'
+import * as SubagentTool from '@deepseek-ai/dsh-tool-subagent'
+import * as SpawnInProcess from '@deepseek-ai/dsh-subagent-spawn-in-process'
+import * as ForkInProcess from '@deepseek-ai/dsh-subagent-fork-in-process'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import AgentPresetRegistry from '@deepseek-ai/dsh-agent-preset-registry'
 import AgentPresetPlugin from '@deepseek-ai/dsh-agent-preset'
@@ -55,8 +60,9 @@ const PKG_ROOT = path.resolve(import.meta.dirname, '..')
 let FreehandPtcPlugin
 try {
   FreehandPtcPlugin = await import('@minttttt/dsh-freehand/ptc')
-} catch {
-  // Older DSH releases do not publish the optional PTC registry.
+} catch (error) {
+  // Only skip on hosts that lack the optional PTC registry.
+  if (error.code !== 'ERR_MODULE_NOT_FOUND' || !error.message.includes('@deepseek-ai/dsh-tool-registry-ptc')) throw error
 }
 
 /** Scripted deterministic LLM adapter that records every exact wire request. */
@@ -788,6 +794,154 @@ test('optional PTC Freehand mode registers as a selectable preset and batches se
     await cleanup()
   }
 })
+
+function toolDefinitions(ctx, agent) {
+  return ctx.tools.getAll ? ctx.tools.getAll(agent) : ctx.tools.definitions(agent)
+}
+
+async function mountFreehandAgent(ctx, preset, sessionId) {
+  return ctx.agents.create({
+    sessionId: SessionId(sessionId),
+    agentOptions: { provider: 'scripted', model: 'mock-model' },
+    setup: async agentCtx => { await ctx.agentPresets.mount(agentCtx, preset) },
+  })
+}
+
+async function ptcToolNames(ctx, agent) {
+  const batch = await ctx.tools.execute({
+    agent,
+    signal: AbortSignal.timeout(15_000),
+    calls: [{
+      type: 'tool-call', id: ToolCallId('binding-probe'), name: 'run_code',
+      arguments: JSON.stringify({ code: 'inspect(Object.keys(tools).sort().join(","))', description: 'List available bindings' }),
+    }],
+  })
+  const { result } = batch.results[0]
+  assert.equal(result.isError, false, JSON.stringify(result.content))
+  return result.content[0].text.split('\n', 1)[0].trim().split(',')
+}
+
+const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
+const baseTools = ['context', shell].sort()
+const webTools = [...baseTools, 'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents', 'send_message', 'wait_agent'].sort()
+
+for (const preset of ['freehand', 'freehand-ptc']) {
+  const ptc = preset === 'freehand-ptc'
+  test(`${preset} offers Web delegation to parent and spawned child only when enabled`, { skip: ptc && !FreehandPtcPlugin }, async () => {
+    const { ctx, adapter, cleanup, tmpDir } = await bootRuntime([
+      () => ({ blocks: [{ type: 'text', text: 'Child ready.' }] }),
+    ], { mountPresetRegistry: true, mountPtcRuntime: ptc })
+    try {
+      // The Web host supplies backends. Its delegation tools belong to individual presets.
+      await ctx.plugin(SubagentRuntime).await()
+      await ctx.plugin(SpawnInProcess).await()
+      const fork = await ctx.plugin(ForkInProcess).await()
+      registerMockTools(ctx, 'unselected')
+      await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+      const settings = await ctx.plugin(FreehandSettingsPlugin, { id: 'freehand', plugins: [] }).await()
+      if (ptc) await registerFreehandPtcPreset(ctx)
+      const parent = await mountFreehandAgent(ctx, preset, `${preset}-parent`)
+      try {
+        const names = () => ptc
+          ? ptcToolNames(ctx, parent.agent)
+          : toolDefinitions(ctx, parent.agent).map(tool => tool.name).sort()
+        assert.deepEqual(await names(), baseTools)
+        const update = async enabled => {
+          // The loader targets the settings fiber when a user saves a volatile field.
+          updateVolatile(settings.effectiveConfig.enableSubagents, { get: () => enabled })
+          const source = { [Context.filter]: owner => owner.fiber === settings }
+          settings.ctx.emit(source, 'loader/volatile-update', [['enableSubagents']])
+          await new Promise(resolve => setImmediate(resolve))
+        }
+        await update(true)
+        assert.deepEqual(await names(), webTools)
+        assert.equal(toolDefinitions(ctx).some(tool => tool.name === 'subagent'), false)
+        const child = await ctx.subagents.startActivation({
+          parent: parent.agent, provider: 'spawn', cwd: tmpDir, delivery: 'caller',
+          prompt: [{ type: 'text', text: 'Report readiness.' }], label: 'Check child tools', signal: AbortSignal.timeout(15_000),
+        })
+        try {
+          const result = await child.result
+          assert.equal(result.stopReason, 'completed', result.diagnostic)
+          const [request] = adapter.requests
+          assert.deepEqual(request.tools.map(tool => tool.name).sort(), ptc ? ['run_code'] : webTools)
+          if (ptc) {
+            const prompt = textOfMessages(request.messages)
+            assert.match(prompt, /declare const tools/)
+            for (const name of webTools) assert.ok(prompt.includes(`${name}:`), `Missing SDK declaration for ${name}`)
+            assert.doesNotMatch(prompt, /global_distraction|interrupt_agent/)
+          }
+        } finally {
+          await child.dispose()
+        }
+        await fork.dispose()
+        await new Promise(resolve => setImmediate(resolve))
+        assert.deepEqual(await names(), webTools.filter(name => name !== 'subagent_fork'))
+        await ctx.plugin(ForkInProcess).await()
+        await new Promise(resolve => setImmediate(resolve))
+        assert.deepEqual(await names(), webTools)
+        await update(false)
+        assert.deepEqual(await names(), baseTools)
+      } finally {
+        await parent.dispose()
+      }
+    } finally {
+      await cleanup()
+    }
+  })
+}
+
+test('Freehand preserves a host that deliberately offers only the spawn tool', async () => {
+  const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true })
+  try {
+    await ctx.plugin(SubagentRuntime).await()
+    await ctx.plugin(SpawnInProcess).await()
+    await ctx.plugin(SubagentTool, { provider: 'spawn', toolName: 'subagent' }).await()
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    await ctx.plugin(FreehandSettingsPlugin, { id: 'freehand', plugins: [], enableSubagents: true }).await()
+    const parent = await mountFreehandAgent(ctx, 'freehand', 'host-delegation')
+    try {
+      const tools = toolDefinitions(ctx, parent.agent)
+      assert.deepEqual(tools.map(tool => tool.name).sort(), [...baseTools, 'subagent'].sort())
+      assert.equal(tools.find(tool => tool.name === 'subagent'), toolDefinitions(ctx).find(tool => tool.name === 'subagent'))
+    } finally {
+      await parent.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('PTC refreshes late host delegation and selected MCP bindings on registration and removal', { skip: !FreehandPtcPlugin }, async () => {
+  const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true, mountPtcRuntime: true })
+  try {
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    await ctx.plugin(FreehandSettingsPlugin, {
+      id: 'freehand', plugins: [], enableSubagents: true, additionalTools: ['mcp__demo__*'],
+    }).await()
+    await registerFreehandPtcPreset(ctx)
+    const parent = await mountFreehandAgent(ctx, 'freehand-ptc', 'late-ptc-parent')
+    try {
+      const names = () => ptcToolNames(ctx, parent.agent)
+      assert.deepEqual(await names(), baseTools)
+      const remove = ['subagent', 'mcp__demo__read', 'mcp__other__read'].map(name => ctx.tools.register(defineTool({
+        name, description: `Late ${name}`, parameters: {},
+        output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+        async execute() { return 'ok' },
+      })))
+      await new Promise(resolve => setImmediate(resolve))
+      assert.deepEqual(await names(), [...baseTools, 'subagent', 'mcp__demo__read'].sort())
+      for (const dispose of remove) dispose()
+      await new Promise(resolve => setImmediate(resolve))
+      assert.deepEqual(await names(), baseTools)
+    } finally {
+      await parent.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
 test('enableSubagents admits the complete delegation tool family as one capability', async () => {
   const { ctx, cleanup } = await bootRuntime([])
   try {

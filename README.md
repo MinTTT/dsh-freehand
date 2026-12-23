@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and sel
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.7`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.8`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -48,9 +48,16 @@ config:
 
 Microsoft FreeHand's one-tool contract uses the shell for batching. The model writes a multi-command shell script, and one shell invocation executes that script. A DSH tool is an in-process structured capability, so a shell script cannot call it automatically. For batched structured DSH calls, use DSH's PTC `run_code` registry. That exposes one program entry and makes selected DSH tools available as `tools.<name>(args)` bindings inside a TypeScript program. It is a separate execution mode with additional DSH runtime requirements.
 This repository exposes that mode as a separate experimental `Freehand PTC` preset. When the host publishes the optional PTC registry, the preset appears automatically in the DSH preset picker. Older DSH hosts keep the regular `Freehand` preset and omit the experimental entry.
-`n
+
 The model then sees only `run_code`. A program such as `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` can call the selected bindings in one outer tool call. Independent calls can overlap according to `maxParallelSubCalls`, while dependent calls can be sequenced with `await`. Every nested call still goes through DSH's tool pipeline and policy hooks. The PTC registry is an optional peer and requires a DSH release that publishes it, currently `0.2.3-alpha.3` or newer, plus the host's TypeScript PTC runtime.
-The default Freehand surface keeps delegation disabled. Set `enableSubagents: true` on the Freehand tool-control configuration to admit the complete delegation family together, including `subagent`, `subagent_fork`, `list_agents`, `send_message`, `interrupt_agent`, and `wait_agent`. The required DSH subagent plugins must be mounted by the host. PTC mode applies the same toggle to its program bindings.
+
+### Enable subagents
+
+Delegation is off by default. In **Settings → Freehand**, turn on **Enable subagents** and select **Save**. Both presets pick up the change on the next model step. When upgrading from an older bundle, start a new session to use the updated preset.
+
+On a standard DSH Web profile, Freehand uses the host’s subagent service and its `spawn` and `fork` backends. It loads `subagent`, `subagent_fork`, `list_subagent_models`, `list_agents`, `send_message` and `wait_agent` within the Freehand presets. You can leave the host’s global delegation tools disabled. As in the Web presets, `interrupt_agent` stays off. If a custom host already supplies delegation tools, Freehand uses that selection, including `interrupt_agent` when provided.
+
+Freehand PTC keeps `run_code` as the only direct tool. DSH includes the available `tools.*` signatures in the prompt for both the parent and its children. Changes to delegation providers and selected MCP servers update the bindings on subsequent steps.
 
 ## Workflow
 
@@ -144,7 +151,7 @@ The shell-only condition had the lowest weighted input for every model in this p
 
 [DSH compatibility](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml) runs on Windows and Ubuntu against the minimum supported DSH (`0.2.2-rc.5`) and the npm tags `latest` and `next`. Each job reports the exact version it installed. The checks run on pushes and pull requests to `main`, every Monday at 08:00 Singapore time, and on demand via **Run workflow**. Preview failures are advisory on pull requests and fail the workflow on `main` so maintainers can investigate upstream changes.
 
-**8/8 tests passed** against DSH `0.2.2-rc.5` and `0.3.0-rc.1` with a scripted model adapter. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
+The suite uses a scripted model adapter with real DSH agents. It checks delegation in both presets, the tool declarations sent to a spawned child and changes to live tool providers. PTC tests run when the host supplies the optional registry. The suite verifies that a replacement reaches the next model request, that the original output can be read again, and that the edited history survives resume and fork. It also covers rejected and cascading edits, official-style automatic compaction defaults, compaction when pressure crosses 90%, tool visibility when switching presets, shell exit markers and token accounting, and recovery from out-of-range reads.
 
 ```pwsh
 node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
