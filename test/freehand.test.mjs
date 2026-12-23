@@ -835,6 +835,47 @@ test('enableSubagents admits the complete delegation tool family as one capabili
     await cleanup()
   }
 })
+test('enableSubagents admits delegation tools that register after the Freehand agent starts', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    registerMockTools(ctx, 'probe output')
+    await ctx.plugin(FreehandCompactionEngine, { auto: false }).await()
+    await ctx.plugin(FreehandContextPlugin, {
+      presetId: 'freehand',
+      restrictGlobalTools: true,
+      allowedTools: ['mock_shell', 'context'],
+      enableSubagents: true,
+      statusLine: false,
+    }).await()
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-late-subagent-tools-1'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    try {
+      const names = [
+        'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents',
+        'send_message', 'interrupt_agent', 'wait_agent',
+      ]
+      for (const name of names) {
+        ctx.tools.register(defineTool({
+          name,
+          description: `Late mock ${name}.`,
+          parameters: {},
+          output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+          async execute() { return 'ok' },
+        }))
+      }
+      await new Promise(resolve => setTimeout(resolve, 25))
+      const definitions = ctx.tools.getAll ? ctx.tools.getAll(handle.agent) : ctx.tools.definitions(handle.agent)
+      const visible = new Set(definitions.map(tool => tool.name))
+      for (const name of names) assert.equal(visible.has(name), true, `${name} should become visible after late registration`)
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
 test('preset composition: cordis.patch.yml loads cleanly into AgentPresetRegistry with zero leaks and scopes tools across create + switch', async () => {
   const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true })
   try {
