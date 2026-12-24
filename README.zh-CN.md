@@ -14,7 +14,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.8` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.9` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 

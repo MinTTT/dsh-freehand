@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { runInNewContext } from 'node:vm'
 
 import { Context } from '@deepseek-ai/cordis'
 import { updateVolatile } from '@deepseek-ai/cosmokit'
@@ -631,6 +632,54 @@ test('group selection helpers toggle MCP prefixes and package tool names cleanly
   assert.equal(isGroupSelected(mcpCua, rules), true)
 })
 
+test('settings client accesses freehandTools only inside its declared injection', () => {
+  let definition
+  runInNewContext(readFileSync(path.join(PKG_ROOT, 'lib/client.js'), 'utf8'), {
+    window: { __ModuleLoader__: { load: value => { definition = value } } },
+  })
+  const react = {
+    createElement: () => null,
+    useEffect: () => {},
+    useMemo: factory => factory(),
+    useState: initial => [initial, () => {}],
+    useSyncExternalStore: () => {},
+  }
+  const { apply, inject } = definition.factory(specifier => specifier === 'react'
+    ? react
+    : { SettingsForm: () => null, Switch: () => null })
+  assert.deepEqual([...inject], ['slots', 'locale', 'configForms', 'remote'])
+
+  let setup
+  const ctx = {
+    locale: { bind: () => key => key, register: () => {} },
+    configForms: { get: () => ({}) },
+    remote: new Proxy({}, {
+      get() { throw new Error('cannot get property "remote.freehandTools" without inject') },
+    }),
+    effect: () => {},
+    plugin: () => ({ dispose: async () => {} }),
+    inject: (dependencies, callback) => {
+      assert.deepEqual([...dependencies], ['slots', 'remote.freehandTools'])
+      setup = callback
+      return { dispose: async () => {} }
+    },
+  }
+  assert.doesNotThrow(() => apply(ctx))
+  assert.equal(typeof setup, 'function')
+
+  const catalog = { catalog: async () => ({ groups: [] }) }
+  const registrations = []
+  const scope = {
+    remote: { freehandTools: catalog },
+    slots: {
+      inject: (name, register) => register(),
+      register: (descriptor, component) => registrations.push({ descriptor, component }),
+    },
+  }
+  assert.doesNotThrow(() => setup(scope))
+  assert.deepEqual(registrations.map(row => row.descriptor.name), ['settings.section', 'plugins.row.config'])
+  assert.ok(registrations.every(row => row.descriptor.inject().catalog === catalog))
+})
 test('cordis.patch.yml contains only package module names and one settings row', async () => {
   const patchRaw = readFileSync(path.join(PKG_ROOT, 'cordis.patch.yml'), 'utf8')
   assert.doesNotMatch(patchRaw, /browser\.js|freehand-client/)
