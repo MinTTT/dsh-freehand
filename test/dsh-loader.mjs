@@ -32,6 +32,9 @@ registerHooks({
     if (specifier === '@minttttt/dsh-freehand/compaction') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'compaction.js')).href, shortCircuit: true }
     }
+    if (specifier === '@minttttt/dsh-freehand/persona') {
+      return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'persona.js')).href, shortCircuit: true }
+    }
     if (specifier === '@minttttt/dsh-freehand/ptc') {
       return { url: pathToFileURL(path.join(pkgRoot, 'lib', 'ptc.js')).href, shortCircuit: true }
     }

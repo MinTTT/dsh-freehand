@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and sel
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.2.9`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.3.0`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -22,7 +22,7 @@ Installing this bundle adds a new **`Freehand`** (`id: freehand`) agent preset w
 
 Sessions on the `freehand` preset run with:
 
-1. **Short persona prompt** (`@deepseek-ai/dsh-persona` with `complete: true`, `includeRuntimeContext: false`): a concise ~155-word system prompt that hands control of both execution and working memory to the model.
+1. **Short persona prompt** (a small compatible persona-section adapter): a concise system prompt that hands control of both execution and working memory to the model. It remains the complete prompt when optional features are off.
 2. **One shell tool by default**: `pwsh` on Windows (`@deepseek-ai/dsh-tool-pwsh`) or `bash` on POSIX (`@deepseek-ai/dsh-tool-bash`), with background-job promotion disabled for a clean single-tool contract. Inherited global tools are restricted away unless selected through `additionalTools`.
 3. **One `context` tool** (`@minttttt/dsh-freehand/context-control`):
    - `context(action="list")` — shows a compact index of the current working surface (`seq`, role/kind, estimated tokens, protection status, short preview), valid balanced replaceable spans, and the current context meter.
@@ -51,7 +51,18 @@ This repository exposes that mode as a separate experimental `Freehand PTC` pres
 
 The model then sees only `run_code`. A program such as `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` can call the selected bindings in one outer tool call. Independent calls can overlap according to `maxParallelSubCalls`, while dependent calls can be sequenced with `await`. Every nested call still goes through DSH's tool pipeline and policy hooks. The PTC registry is an optional peer and requires a DSH release that publishes it, currently `0.2.3-alpha.3` or newer, plus the host's TypeScript PTC runtime.
 
-### Enable subagents
+### Plan mode and goals
+
+Both features are **off by default** and share one settings page for **Freehand** and **Freehand PTC**. Open **Plugins → Freehand context preset → Configure Freehand context preset** (also available as **Settings → Freehand**), turn on **Enable plan mode** or **Enable goals**, and click **Save**. Both English and Chinese labels are provided.
+
+- **Plan mode** adds DSH's `/plan` command and planning guidance. The model submits a complete Markdown plan with `exit_plan_mode`; you can approve it or request changes. In PTC the same tool is available through `run_code`. Disabling the switch removes the command, guidance and tool from this preset, but retains the session's logged mode state.
+- **Goals** adds `/goal` and the model-facing `get_goal`, `create_goal` and `update_goal` tools. The Host owns durable state and automatic continuation. A goal can continue in later turns without another human message, so enable it only when that behavior is wanted. PTC exposes the tools as SDK bindings, not direct tool calls.
+- Turning **Goals off** disarms automatic continuation for this preset but **does not delete or pause the durable goal**. Re-enable the switch, then use `/goal resume` when you want to continue. `/goal pause` remains a user-only durable pause.
+- These switches affect only the two Freehand presets, not Standard, PTC or other Host presets. The Host must supply `ctx.goals` and its goal-round driver; the shipped Web profile supplies both. Headless hosts without those services cannot use Goals merely by enabling this setting.
+
+Plan mode is guidance, not a sandbox. Its Freehand guidance asks for read-only exploration and a reviewed plan; the sandbox and approval policies still enforce actual tool permissions. Switching presets, agents or forks leaves mode and goal state in the session log, while goal activation deliberately resets at a new session-start boundary and requires an authorized resume.
+
+## Enable subagents
 
 Delegation is off by default. In **Settings → Freehand**, turn on **Enable subagents** and select **Save**. Both presets pick up the change on the next model step. When upgrading from an older bundle, start a new session to use the updated preset.
 

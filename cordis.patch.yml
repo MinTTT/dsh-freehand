@@ -10,7 +10,7 @@
         order: 10
         plugins:
           - id: persona
-            name: '@deepseek-ai/dsh-persona'
+            name: '@minttttt/dsh-freehand/persona'
             config:
               prefix: |-
                 You are a Freehand agent powered by the {{model}} model.
@@ -23,8 +23,6 @@
                 - Editing earlier history invalidates the provider's prefix cache from the replaced point forward, so prefer shortening exchanges that are genuinely noisy or finished rather than editing on every step.
                 - A 90% context-pressure guard may compact older history automatically before a request; replace noisy completed spans proactively rather than waiting for that guard.
                 - When the task is complete, reply directly to the user.
-              complete: true
-              includeRuntimeContext: false
           # Inherit the native tool provider from dsh-base (renamed in DSH 0.3).
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'

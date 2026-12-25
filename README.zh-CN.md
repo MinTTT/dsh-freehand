@@ -14,13 +14,13 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.2.9` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.3.0` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
 安装插件包后，即可选用 **Freehand** Agent 预设（ID 为 `freehand`）。DSH 自带的 `standard`、`ptc`、`minimal` 和 `cordis` 预设仍可照常使用。
 
-1. **简短的系统提示词**。`@deepseek-ai/dsh-persona` 使用 `complete: true` 和 `includeRuntimeContext: false`，用约 155 个英文单词说明模型如何执行任务和管理工作记忆。
+1. **简短的系统提示词**。一个小型兼容 persona 分区适配器说明模型如何执行任务和管理工作记忆；关闭可选功能时仍保持完整提示词。
 2. **一个 Shell 工具**。Windows 使用 `pwsh`（`@deepseek-ai/dsh-tool-pwsh`），POSIX 系统使用 `bash`（`@deepseek-ai/dsh-tool-bash`）。Shell 命令不会自动转为后台任务，预设也会屏蔽继承的全局工具。
 3. **一个 `context` 工具**。`@minttttt/dsh-freehand/context-control` 提供三种操作。
    - `context(action="list")` 列出当前上下文中的条目，显示事件序号 `seq`、角色或类型、预估 token 数、保护状态和内容预览，同时标出可完整替换的区间及当前上下文用量。
@@ -49,7 +49,18 @@ Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成
 
 此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。PTC 注册表是可选的 peer 依赖，需要发布该注册表的 DSH 版本，目前为 `0.2.3-alpha.3` 或更高版本，并且宿主需要提供 TypeScript PTC 运行时。
 
-### 启用子智能体
+### 计划模式与目标
+
+这两个功能默认均**关闭**，并由 **Freehand** 和 **Freehand PTC** 共用设置。打开 **插件 → Freehand context preset → Configure Freehand context preset**（也可从 **设置 → Freehand** 进入），开启 **启用计划模式** 或 **启用目标**，再点击 **Save**。界面提供英文和中文标签。
+
+- **计划模式**加入 DSH 的 `/plan` 命令与计划指引。模型通过 `exit_plan_mode` 提交完整 Markdown 计划，你可以批准或要求修改；PTC 中该工具通过 `run_code` 调用。关闭开关会移除此预设中的命令、指引和工具，但保留会话日志中的模式状态。
+- **目标**加入 `/goal` 和模型工具 `get_goal`、`create_goal`、`update_goal`。宿主负责持久状态和自动续轮。目标可以在后续轮次中继续工作而无需再次人工输入，请仅在需要此行为时启用。PTC 通过 SDK 绑定提供工具，而不是允许直接调用这些工具。
+- 关闭 **目标** 会停止此预设的自动续轮，但**不会删除或暂停持久目标**。需要继续时，请重新启用开关，再执行 `/goal resume`。用户通过 `/goal pause` 明确暂停的目标仍只能由用户恢复。
+- 开关只影响两个 Freehand 预设，不影响 Standard、PTC 或其他宿主预设。宿主必须提供 `ctx.goals` 和目标续轮驱动；官方 Web 配置已提供两者。缺少这些服务的无界面宿主无法仅通过此开关启用目标。
+
+计划模式提供指引而不是沙箱。Freehand 的指引要求先进行只读调查并提交计划供审阅，实际工具权限仍由沙箱与审批策略控制。切换预设、智能体或分支时，模式和目标仍保存在会话日志中；新的会话启动边界会取消目标激活，必须明确恢复后才能继续自动工作。
+
+## 启用子智能体
 
 委派功能默认关闭。在 **设置 → Freehand** 中打开 **启用子智能体** 并点击 **保存**，两个预设都会在模型下一次请求时应用更改。从旧版升级后，请新建会话以使用新版预设。
 

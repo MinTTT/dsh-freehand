@@ -19,6 +19,8 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
 import * as Include from '@deepseek-ai/cordis-plugin-include'
 import CommandsService from '@deepseek-ai/dsh-commands'
+import GoalService from '@deepseek-ai/dsh-goal'
+import * as GoalRoundDriver from '@deepseek-ai/dsh-goal-round-driver'
 import LlmRuntime, { LlmAdapter, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId, SessionLogOffset, SessionSeq, buildForkSeed } from '@deepseek-ai/dsh-session'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -33,6 +35,7 @@ import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import * as SubagentTool from '@deepseek-ai/dsh-tool-subagent'
 import * as SpawnInProcess from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import * as ForkInProcess from '@deepseek-ai/dsh-subagent-fork-in-process'
+import UserQuestions from '@deepseek-ai/dsh-user-questions'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import AgentPresetRegistry from '@deepseek-ai/dsh-agent-preset-registry'
 import AgentPresetPlugin from '@deepseek-ai/dsh-agent-preset'
@@ -195,6 +198,7 @@ async function bootRuntime(handlers, { mountPresetRegistry = false, mountPtcRunt
     [nativeTools],
     [AgentRegistry],
     [AgentLoop],
+    [UserQuestions],
   ]
   for (const [plugin, config] of basePlugins) {
     await ctx.plugin(plugin, config).await()
@@ -580,6 +584,7 @@ test('grouped tool catalog summarizes MCP servers and package families with real
     { name: 'context', description: 'Inspect working memory.' },
     { name: 'run_code', description: 'PTC entry.' },
     { name: 'subagent', description: 'Delegate work.' },
+    ...['exit_plan_mode', 'get_goal', 'create_goal', 'update_goal'].map(name => ({ name })),
     { name: 'team_task_create', description: 'Create a task.' },
     { name: 'team_task_list', description: 'List tasks.' },
     { name: 'mcp__browser-harness__click', description: 'Click a page element.' },
@@ -874,6 +879,202 @@ const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
 const baseTools = ['context', shell].sort()
 const webTools = [...baseTools, 'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents', 'send_message', 'wait_agent'].sort()
 
+async function saveSwitches(settings, changes) {
+  for (const [key, value] of Object.entries(changes)) {
+    updateVolatile(settings.effectiveConfig[key], { get: () => value })
+  }
+  const source = { [Context.filter]: owner => owner.fiber === settings }
+  settings.ctx.emit(source, 'loader/volatile-update', Object.keys(changes).map(key => [key]))
+  await new Promise(resolve => setImmediate(resolve))
+}
+
+function runCommand(ctx, agent, line) {
+  return ctx.commands.execute(agent, line, [], AbortSignal.timeout(10_000))
+}
+
+const goalTools = ['create_goal', 'get_goal', 'update_goal']
+
+test('plan and goal switches independently update live native and PTC sessions, leaving other presets alone', async () => {
+  const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true, mountPtcRuntime: !!FreehandPtcPlugin })
+  try {
+    await ctx.plugin(GoalService).await()
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    const settings = await ctx.plugin(FreehandSettingsPlugin, { id: 'freehand', plugins: [] }).await()
+    if (FreehandPtcPlugin) await registerFreehandPtcPreset(ctx)
+    const native = await mountFreehandAgent(ctx, 'freehand', 'native-switches')
+    const ptc = FreehandPtcPlugin && await mountFreehandAgent(ctx, 'freehand-ptc', 'ptc-switches')
+    const other = await mountFreehandAgent(ctx, 'standard', 'standard-switches')
+    try {
+      const agents = [native.agent, ...(ptc ? [ptc.agent] : [])]
+      const names = agent => agent === ptc?.agent ? ptcToolNames(ctx, agent) : toolDefinitions(ctx, agent).map(t => t.name).sort()
+      const commands = agent => ctx.commands.list(agent).map(c => c.name).filter(name => ['plan', 'goal'].includes(name)).sort()
+      const sections = async agent => (await ctx.systemPrompt.assemble({ scope: agent, agent })).sections
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), [])
+        assert.deepEqual(await names(agent), baseTools)
+      }
+      assert.equal((await sections(native.agent)).length, 1)
+      await saveSwitches(settings, { enablePlan: true })
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), ['plan'])
+        assert.equal((await runCommand(ctx, agent, '/plan')).result.kind, 'success')
+        assert.deepEqual(await names(agent), [...baseTools, 'exit_plan_mode'].sort())
+        assert.match((await sections(agent)).find(s => s.name === 'plan:policy').text, /exit_plan_mode/)
+      }
+      await saveSwitches(settings, { enableGoal: true })
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), ['goal', 'plan'])
+        assert.deepEqual(await names(agent), [...baseTools, ...goalTools, 'exit_plan_mode'].sort())
+        assert.equal((await runCommand(ctx, agent, '/plan off')).result.kind, 'success')
+        assert.equal((await runCommand(ctx, agent, '/goal Verify all tests')).result.kind, 'success')
+        assert.equal(ctx.goals.get(agent).activation, 'armed')
+        assert.ok((await sections(agent)).some(s => s.name === 'tool:goal'))
+      }
+      assert.deepEqual(commands(other.agent), [])
+      assert.deepEqual(await names(other.agent), [])
+      assert.equal(ctx.get('planMode'), undefined)
+      for (const entry of ctx.agentPresets.inspectCompositions()) assert.deepEqual(entry.leakedServices, [])
+      ctx.goals.create(other.agent, { objective: 'Different preset' })
+      await saveSwitches(settings, { enablePlan: false })
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), ['goal'])
+        assert.deepEqual(await names(agent), [...baseTools, ...goalTools].sort())
+        assert.equal((await sections(agent)).some(s => s.name === 'plan:policy'), false)
+        assert.equal(ctx.goals.get(agent).activation, 'armed')
+      }
+      await saveSwitches(settings, { enableGoal: false })
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), [])
+        assert.deepEqual(await names(agent), baseTools)
+        assert.equal(ctx.goals.get(agent).activation, 'disarmed')
+        assert.equal(ctx.goals.get(agent).objective, 'Verify all tests')
+        assert.equal((await sections(agent)).some(s => s.name === 'tool:goal'), false)
+      }
+      assert.equal(ctx.goals.get(other.agent).activation, 'armed')
+      assert.equal((await sections(native.agent)).length, 1)
+      // The host can still change an existing goal even though its command and
+      // model tools are hidden. That must not bypass the disabled continuation.
+      for (const agent of agents) {
+        const ref = ctx.goals.get(agent)
+        ctx.goals.resume(agent, ref)
+        assert.equal(ctx.goals.get(agent).activation, 'disarmed')
+      }
+      await saveSwitches(settings, { enableGoal: true, enablePlan: true })
+      for (const agent of agents) {
+        assert.deepEqual(commands(agent), ['goal', 'plan'])
+        assert.equal(ctx.goals.get(agent).activation, 'disarmed')
+        assert.equal((await runCommand(ctx, agent, '/goal resume')).result.kind, 'success')
+      }
+      await saveSwitches(settings, { enableGoal: false })
+      await ctx.agentPresets.select(other.agent, 'freehand')
+      assert.equal(ctx.goals.get(other.agent).activation, 'disarmed')
+      assert.equal(ctx.goals.get(other.agent).objective, 'Different preset')
+    } finally {
+      await other.dispose()
+      await ptc?.dispose()
+      await native.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+async function waitForGoal(ctx, agent, phase) {
+  const deadline = Date.now() + 15_000
+  while (ctx.goals.get(agent)?.phase !== phase) {
+    assert.ok(Date.now() < deadline, `Timed out waiting for goal phase ${phase}`)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  await agent.whenIdle()
+}
+test('goal driver resumes safely', async () => {
+  const created = []
+  const completed = []
+  const handlers = [
+    () => ({ blocks: [{ type: 'tool-call', id: 'goal-create', name: 'create_goal', arguments: { objective: 'Complete the integration check', max_goal_rounds: 2 } }] }),
+    () => ({ blocks: [{ type: 'tool-call', id: 'plan-exit', name: 'exit_plan_mode', arguments: { plan: '# Integration plan\\n1. Verify the behavior.' } }] }),
+    (_request, index) => ({ blocks: [{ type: 'text', text: `Initial work ${index}` }] }),
+    () => ({ blocks: [{ type: 'tool-call', id: 'goal-read', name: 'get_goal', arguments: {} }] }),
+    () => ({ blocks: [{ type: 'tool-call', id: 'goal-finish', name: 'update_goal', arguments: { goal_id: created[0].id, revision: created[0].revision, action: 'complete' } }] }),
+    () => ({ blocks: [{ type: 'text', text: 'Goal complete.' }] }),
+  ]
+  const { ctx, adapter, cleanup } = await bootRuntime(handlers, { mountPresetRegistry: true })
+  ctx.on('user-questions/request', async request => ({ answers: request.questions.map(q => ({ id: q.id, selected: [q.options[0].label] })) }))
+  try {
+    await ctx.plugin(GoalService).await()
+    await ctx.plugin(GoalRoundDriver).await()
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    const settings = await ctx.plugin(FreehandSettingsPlugin, { id: 'freehand', plugins: [], enablePlan: true, enableGoal: true }).await()
+    ctx.on('goal/changed', ({ change }) => {
+      if (change.operation === 'create') created.push(change.goal)
+      if (change.operation === 'complete') completed.push(change.goal)
+    })
+    const handle = await mountFreehandAgent(ctx, 'freehand', 'real-goal-plan-flow')
+    const { agent } = handle
+    try {
+      await runCommand(ctx, agent, '/plan')
+      // This model turn submits and approves exit_plan_mode.
+      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Perform the integration check.' }], source: { kind: 'user' } }))
+      await waitForGoal(ctx, agent, 'complete')
+assert.equal(adapter.requests.length, 6, JSON.stringify(adapter.requests.map(r => r.messages.at(-1))))
+      const toolResults = adapter.requests.flatMap(r => r.messages.filter(m => m.role === 'tool')).map(m => m.content.map(b => b.text).join(''))
+      assert.ok(toolResults.some(text => text.includes('Plan approved')), JSON.stringify(toolResults))
+      assert.equal(created.length, 1)
+      assert.equal(completed.length, 1)
+      assert.equal(ctx.goals.get(agent).phase, 'complete')
+      assert.equal(adapter.requests[0].tools.map(t => t.name).includes('create_goal'), true)
+      const goalRound = adapter.requests.find(request => textOfMessages(request.messages).includes('<goal_round>')).messages.find(m => m.content?.some(b => b.type === 'text' && b.text.includes('<goal_round>')))
+      assert.ok(goalRound, 'A persisted goal must schedule a model-visible continuation')
+      assert.equal(adapter.requests[4].tools.map(t => t.name).includes('update_goal'), true)
+      assert.match(adapter.requests[5].messages.at(-1).content.map(b => b.text).join(''), /<goal_complete>/)
+      await saveSwitches(settings, { enableGoal: false, enablePlan: false })
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('PTC creates and completes a goal through run_code and an automatic round', { skip: !FreehandPtcPlugin }, async () => {
+  const { ctx, adapter, cleanup } = await bootRuntime([
+    () => ({ blocks: [{ type: 'tool-call', id: 'ptc-create', name: 'run_code', arguments: { code: 'inspect(await tools.create_goal({ objective: "PTC goal", max_goal_rounds: 1 }))', description: 'Create a goal' } }] }),
+    () => ({ blocks: [{ type: 'text', text: 'Created.' }] }),
+    () => ({ blocks: [{ type: 'tool-call', id: 'ptc-read', name: 'run_code', arguments: { code: 'inspect(await tools.get_goal({}))', description: 'Read the goal' } }] }),
+    () => ({ blocks: [{ type: 'tool-call', id: 'ptc-complete', name: 'run_code', arguments: { code: 'const goal = (await tools.get_goal({})).goal; inspect(await tools.update_goal({ goal_id: goal.id, revision: goal.revision, action: "complete" }))', description: 'Complete the goal' } }] }),
+    () => ({ blocks: [{ type: 'text', text: 'Complete.' }] }),
+  ], { mountPresetRegistry: true, mountPtcRuntime: true })
+  try {
+    await ctx.plugin(GoalService).await()
+    await ctx.plugin(GoalRoundDriver).await()
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    await ctx.plugin(FreehandSettingsPlugin, { id: 'freehand', plugins: [], enableGoal: true }).await()
+    await registerFreehandPtcPreset(ctx)
+    const handle = await mountFreehandAgent(ctx, 'freehand-ptc', 'ptc-goal-execution')
+    try {
+      handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Create and finish a PTC goal.' }], source: { kind: 'user' } }))
+      await waitForGoal(ctx, handle.agent, 'complete')
+      assert.equal(adapter.requests.length, 5)
+      assert.equal(adapter.requests[0].tools.map(t => t.name).join(','), 'run_code')
+      const events = handle.agent.session.snapshotEvents()
+      for (const name of ['create_goal', 'get_goal', 'update_goal']) {
+        const event = events.find(event => event.type === 'tool/ptc-dispatch' && event.data.name === name)
+        assert.equal(event?.data.isError, false, `PTC ${name} failed: ${JSON.stringify(event)}`)
+      }
+      for (const request of adapter.requests) {
+        const prompt = textOfMessages(request.messages)
+        assert.match(prompt, /create_goal/)
+        assert.match(prompt, /update_goal/)
+      }
+      assert.match(adapter.requests[2].messages.find(m => m.content?.some(b => b.text?.includes('<goal_round>'))).content[0].text, /Round: 1\/1/)
+    } finally {
+      await handle.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
 for (const preset of ['freehand', 'freehand-ptc']) {
   const ptc = preset === 'freehand-ptc'
   test(`${preset} offers Web delegation to parent and spawned child only when enabled`, { skip: ptc && !FreehandPtcPlugin }, async () => {
@@ -895,13 +1096,7 @@ for (const preset of ['freehand', 'freehand-ptc']) {
           ? ptcToolNames(ctx, parent.agent)
           : toolDefinitions(ctx, parent.agent).map(tool => tool.name).sort()
         assert.deepEqual(await names(), baseTools)
-        const update = async enabled => {
-          // The loader targets the settings fiber when a user saves a volatile field.
-          updateVolatile(settings.effectiveConfig.enableSubagents, { get: () => enabled })
-          const source = { [Context.filter]: owner => owner.fiber === settings }
-          settings.ctx.emit(source, 'loader/volatile-update', [['enableSubagents']])
-          await new Promise(resolve => setImmediate(resolve))
-        }
+        const update = enabled => saveSwitches(settings, { enableSubagents: enabled })
         await update(true)
         assert.deepEqual(await names(), webTools)
         assert.equal(toolDefinitions(ctx).some(tool => tool.name === 'subagent'), false)
