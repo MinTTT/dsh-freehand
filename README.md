@@ -10,11 +10,13 @@ A session starts with its full working history in context. As work piles up, the
 
 ## Install
 
+Freehand `0.3.1` has been tested with DSH `0.2.2-rc.5`, `0.3.0-rc.5` and `0.4.0-rc.1`.
+
 In DSH, open **Plugins → Add plugin**, enter `@minttttt/dsh-freehand`, and select **Install**, then **Enable now**. Start a new session and choose **Freehand** in the preset picker. If you already use the development bundle `@local/dsh-freehand`, disable it before enabling the new package. Both register the `freehand` preset.
 
 To browse Freehand in **Discover**, enable **Custom plugin indexes** on the Plugins page and use **Discover → Add index source**. [Freehand index URL](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)
 
-To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.3.0`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+To add the package to an npm project, run `npm install @minttttt/dsh-freehand`. The tagged source release is also installable with `npm install github:MinTTT/dsh-freehand#v0.3.1`. Use the DSH Plugins page to enable the preset in a DSH profile. [Package on npm](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## What it provides
 
@@ -28,7 +30,7 @@ Sessions on the `freehand` preset run with:
    - `context(action="list")` — shows a compact index of the current working surface (`seq`, role/kind, estimated tokens, protection status, short preview), valid balanced replaceable spans, and the current context meter.
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` — replaces a completed, tool-pairing-balanced span with the model's own concise note. Uses DSH's durable compaction event protocol (`compaction/start` -> `compaction/summary` -> `user/message` with `surfaceOp: { op: 'replace', startSeq, endSeq }` -> `compaction/end`), so the next model request drops the verbose span while keeping the full original log intact for replay, Web UI display, resume, and fork.
    - `context(action="read", seq=<seq>, offset=..., limit=...)` — retrieves a bounded verbatim excerpt of any event in the current session, including events already shadowed by an earlier replacement.
-4. **Freehand compaction backend** (`@minttttt/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with an official-FreeHand-style automatic policy: `auto: true`, `thresholdRatio: 0.9`, `headroomTokens: 16384`, and `retainTokens: 20000`. DSH checks pressure before model requests, summarizes older history after the 90% threshold, keeps the most recent 20,000 tokens verbatim, and reserves 16,384 tokens of headroom. Provider-confirmed overflow recovery remains a fallback. Deliberate `context(replace)` edits remain available for finer-grained model control, and `/compact` remains available when explicitly invoked by the user.
+4. **Freehand compaction backend** (`@minttttt/dsh-freehand/compaction`): mounted inside the preset's isolated `compaction` realm with an official-FreeHand-style automatic policy: `auto: true`, `thresholdRatio: 0.9`, `headroomTokens: 16384`, and `retainTokens: 20000`. DSH checks pressure before model requests, summarizes older history when the pressure threshold is reached, keeps the most recent 20,000 tokens verbatim, and reserves 16,384 tokens of headroom. Provider-confirmed overflow recovery remains a fallback. Deliberate `context(replace)` edits remain available for finer-grained model control, and `/compact` remains available when explicitly invoked by the user.
 5. **Compact status meter**: appends a one-line context meter (`[freehand] context ~X / Y tokens (Z%) | N surface items`) to shell tool results so the model sees memory growth as it works.
 The default surface stays shell plus `context`. Freehand exposes its settings page in two places: **Settings → Freehand** in the DSH Settings sidebar, and **Plugins → Freehand context preset**, where the `freehand-settings` row jumps to that page. The page discovers the tools currently provided by the DSH host and presents summarized capability checkboxes with descriptions: one **MCP server: `<name>`** item per connected MCP server and package-name items (such as `@deepseek-ai/dsh-tool-agent-team`) for tool packages. It also has an **Enable subagents** toggle. Changes are staged until you click **Save**.
 
@@ -49,7 +51,7 @@ config:
 Microsoft FreeHand's one-tool contract uses the shell for batching. The model writes a multi-command shell script, and one shell invocation executes that script. A DSH tool is an in-process structured capability, so a shell script cannot call it automatically. For batched structured DSH calls, use DSH's PTC `run_code` registry. That exposes one program entry and makes selected DSH tools available as `tools.<name>(args)` bindings inside a TypeScript program. It is a separate execution mode with additional DSH runtime requirements.
 This repository exposes that mode as a separate experimental `Freehand PTC` preset. When the host publishes the optional PTC registry, the preset appears automatically in the DSH preset picker. Older DSH hosts keep the regular `Freehand` preset and omit the experimental entry.
 
-The model then sees only `run_code`. A program such as `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` can call the selected bindings in one outer tool call. Independent calls can overlap according to `maxParallelSubCalls`, while dependent calls can be sequenced with `await`. Every nested call still goes through DSH's tool pipeline and policy hooks. The PTC registry is an optional peer and requires a DSH release that publishes it, currently `0.2.3-alpha.3` or newer, plus the host's TypeScript PTC runtime.
+The model then sees only `run_code`. A program such as `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` can call the selected bindings in one outer tool call. Independent calls can overlap according to `maxParallelSubCalls`, while dependent calls can be sequenced with `await`. Every nested call still goes through DSH's tool pipeline and policy hooks. Freehand PTC uses the host's optional PTC registry and TypeScript runtime. DSH first shipped the registry in `0.2.3-alpha.3`.
 
 ### Plan mode and goals
 
@@ -119,7 +121,9 @@ DSH folds the working surface from the log alone, so a replacement is a durable 
 
 ### The 90% guard
 
-The same protocol, on an automatic trigger. `FreehandCompactionEngine` extends `BasicCompactionEngine`, which prices pressure on `agent/pre-step`: once estimated tokens reach `floor(min(0.9 × contextWindow, messageBudget − 16384))` it keeps roughly the newest 20,000 tokens verbatim and condenses everything older through one extra `ctx.llm.stream()` call that replays the conversation's own system prompt, tools and prefix so the provider's KV cache survives. Its checkpoint is framed with `<compacted-summary>` instead of `<context-note>`, and its originals stay in the same log.
+`FreehandCompactionEngine` extends `BasicCompactionEngine` and checks pressure on `agent/pre-step`. DSH `0.4.0-rc.1` triggers compaction at `floor(min(0.9 × contextWindow, contextWindow − 16384))`. The tested 0.2 and 0.3 versions also deduct the output cap from the second term.
+
+Freehand keeps roughly the newest 20,000 tokens as original messages. On DSH 0.4 it enables `retainTail` and sets `minSummaryTokens` to 12,288 by default, leaving a quarter of the 16,384-token reserve for estimation error. One extra `ctx.llm.stream()` call summarizes the older history into a `<compacted-summary>` checkpoint. The originals remain in the session log.
 
 ### Reading an original back
 

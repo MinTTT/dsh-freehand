@@ -10,11 +10,13 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
 
 ## 安装
 
+Freehand `0.3.1` 已在 DSH `0.2.2-rc.5`、`0.3.0-rc.5` 和 `0.4.0-rc.1` 上通过测试。
+
 在 DSH 中打开 **插件 → 添加插件**，输入 `@minttttt/dsh-freehand`，选择安装并启用，然后新建会话，在预设选择器中选择 **Freehand**。如果之前安装了开发版 `@local/dsh-freehand`，请先停用旧包，再启用新包。两者都注册名为 `freehand` 的预设。
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.3.0` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.3.1` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
@@ -26,7 +28,7 @@ Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsof
    - `context(action="list")` 列出当前上下文中的条目，显示事件序号 `seq`、角色或类型、预估 token 数、保护状态和内容预览，同时标出可完整替换的区间及当前上下文用量。
    - `context(action="replace", start=<seq>, end=<seq>, note="...")` 用模型写的简短笔记替换一段已完成的历史记录。区间内的工具调用与结果必须完整配对。DSH 依次写入 `compaction/start`、`compaction/summary`、带有 `surfaceOp: { op: 'replace', startSeq, endSeq }` 的 `user/message` 和 `compaction/end`。下一次模型请求只携带这段记录的笔记，完整原文仍可用于回放、Web 界面展示、会话恢复和分叉。
    - `context(action="read", seq=<seq>, offset=..., limit=...)` 按序号和范围读取当前会话中任一事件的原文片段，包括已被笔记替换的内容。
-4. **上下文压缩后端**。`@minttttt/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。默认采用类似官方 FreeHand 的自动策略：`auto: true`、`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`。DSH 在模型请求前检查上下文压力，超过 90% 时压缩较早的历史，保留最近 20,000 token 的原文，并预留 16,384 token 的余量；服务提供方确认上下文溢出时仍会尝试恢复。模型仍可通过 `context(replace)` 主动做更细粒度的替换，用户也可手动执行 `/compact`。
+4. **上下文压缩后端**。`@minttttt/dsh-freehand/compaction` 在预设独立的 `compaction` 作用域中运行。默认采用类似官方 FreeHand 的自动策略：`auto: true`、`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`。DSH 在模型请求前检查上下文压力，达到触发阈值时压缩较早的历史，保留最近 20,000 token 的原文，并预留 16,384 token 的余量；服务提供方确认上下文溢出时仍会尝试恢复。模型仍可通过 `context(replace)` 主动做更细粒度的替换，用户也可手动执行 `/compact`。
 5. **上下文用量提示**。Shell 输出会附带一行用量信息，让模型看到本次操作后上下文占用了多少空间，例如 `[freehand] context ~X / Y tokens (Z%) | N surface items`。
 默认工具面仍然是 Shell 加 `context`。Freehand 的设置页可从两处进入：**Settings → Freehand**（DSH 设置侧边栏），或在 **Plugins → Freehand context preset** 中点击 `freehand-settings` 行跳转到该设置页。设置页会读取 DSH 宿主当前提供的工具，以带功能说明的分组复选框展示：每个已连接的 MCP 服务对应一项 **MCP server: `<名称>`**，DSH 工具按所属包名（例如 `@deepseek-ai/dsh-tool-agent-team`）归类。页面还提供 **启用子智能体** 开关。更改会在点击 **保存** 后生效。
 
@@ -47,7 +49,7 @@ config:
 Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成包含多个命令的 Shell 脚本，再由一次 Shell 调用执行它。DSH 工具属于进程内的结构化能力，Shell 脚本不会自动获得这些工具。需要批量调用结构化 DSH 工具时，应使用 DSH 的 PTC `run_code` 注册表。它只暴露一个程序入口，并在 TypeScript 程序中以 `tools.<name>(args)` 的形式提供选定工具。这是另一种执行模式，需要额外的 DSH 运行时组件。
 本仓库将这种模式作为独立的实验性 **Freehand PTC** 预设提供。宿主发布可选的 PTC 注册表时，该预设会自动出现在 DSH 预设选择器中。较旧的 DSH 宿主会保留普通 `Freehand` 预设，并跳过这个实验性条目。
 
-此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。PTC 注册表是可选的 peer 依赖，需要发布该注册表的 DSH 版本，目前为 `0.2.3-alpha.3` 或更高版本，并且宿主需要提供 TypeScript PTC 运行时。
+此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。Freehand PTC 使用宿主提供的可选 PTC 注册表和 TypeScript 运行时。DSH 从 `0.2.3-alpha.3` 开始提供该注册表。
 
 ### 计划模式与目标
 
@@ -117,7 +119,9 @@ DSH 仅根据日志推导工作上下文，因此替换是持久的状态变更�
 
 ### 90% 压力守卫
 
-同一套协议，只是触发方式不同。`FreehandCompactionEngine` 继承 `BasicCompactionEngine`，后者在 `agent/pre-step` 评估压力：当预估 token 达到 `floor(min(0.9 × contextWindow, messageBudget − 16384))` 时，保留最近约 20,000 token 的原文，并通过一次额外的 `ctx.llm.stream()` 调用压缩更早的部分；该调用会重放会话自身的系统提示词、工具与前缀，以保住服务提供方的 KV 缓存。其检查点用 `<compacted-summary>` 而非 `<context-note>` 封装，原文同样留在同一份日志里。
+`FreehandCompactionEngine` 继承 `BasicCompactionEngine`，在 `agent/pre-step` 检查上下文压力。DSH `0.4.0-rc.1` 的触发阈值为 `floor(min(0.9 × contextWindow, contextWindow − 16384))`。测试过的 0.2 和 0.3 版本还会在第二项中扣除输出上限。
+
+Freehand 以原始消息的形式保留最近约 20,000 个 token。在 DSH 0.4 上，Freehand 默认启用 `retainTail` 并将 `minSummaryTokens` 设为 12,288，在预留的 16,384 个 token 中留出四分之一以应对估算误差。一次额外的 `ctx.llm.stream()` 调用会将更早的历史压缩成 `<compacted-summary>` 检查点。原文仍保存在会话日志中。
 
 ### 回读原文
 

@@ -18,18 +18,19 @@ import { updateVolatile } from '@deepseek-ai/cosmokit'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
 import * as Include from '@deepseek-ai/cordis-plugin-include'
+import { evaluatePluginCompatibility } from '@deepseek-ai/dsh-app-boot'
 import CommandsService from '@deepseek-ai/dsh-commands'
 import GoalService from '@deepseek-ai/dsh-goal'
 import * as GoalRoundDriver from '@deepseek-ai/dsh-goal-round-driver'
 import LlmRuntime, { LlmAdapter, ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionLogOffset, SessionSeq, buildForkSeed } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SessionQuerySqlite from '@deepseek-ai/dsh-session-query-sqlite'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import SystemPromptService from '@deepseek-ai/dsh-system-prompt'
 import ToolsService, { defineTool } from '@deepseek-ai/dsh-tools'
-import { nativeTools, sessionPlugins } from './dsh-runtime.mjs'
+import { forkAgent, nativeTools, sessionPlugins } from './dsh-runtime.mjs'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import * as SubagentTool from '@deepseek-ai/dsh-tool-subagent'
@@ -439,15 +440,8 @@ test('core Freehand flow: replace noisy span in next request, keep meter accurat
     await ctx.sessions.flush(handle.agent.session)
 
     // Also verify FORK preserves both the edited surface and shadowed original!
-    const snap = await ctx.sessionQuery.readSession(sessionId)
-    const boundary = SessionSeq(snap.events.length - 1)
-    const forkSeedEvents = buildForkSeed(snap.events, boundary)
-    const forkHandle = await ctx.agents.create({
-      sessionId: SessionId('freehand-fork-child-1'),
-      seed: forkSeedEvents,
-      inheritedEventCount: SessionLogOffset(boundary + 1),
-      meta: { parentSession: sessionId, isSeeded: true },
-      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    const forkHandle = await forkAgent(ctx, handle.agent.session, SessionId('freehand-fork-child-1'), {
+      provider: 'scripted', model: 'mock-model',
     })
     const forkedDerivedText = textOfMessages(forkHandle.agent.session.deriveMessages())
     assert.match(forkedDerivedText, /<context-note>/)
@@ -685,6 +679,12 @@ test('settings client accesses freehandTools only inside its declared injection'
   assert.deepEqual(registrations.map(row => row.descriptor.name), ['settings.section', 'plugins.row.config'])
   assert.ok(registrations.every(row => row.descriptor.inject().catalog === catalog))
 })
+
+test('the installed DSH accepts the package manifest without a version exemption', () => {
+  const manifest = JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'))
+  assert.equal(evaluatePluginCompatibility(manifest), undefined)
+})
+
 test('cordis.patch.yml contains only package module names and one settings row', async () => {
   const patchRaw = readFileSync(path.join(PKG_ROOT, 'cordis.patch.yml'), 'utf8')
   assert.doesNotMatch(patchRaw, /browser\.js|freehand-client/)
@@ -1111,8 +1111,13 @@ for (const preset of ['freehand', 'freehand-ptc']) {
           assert.deepEqual(request.tools.map(tool => tool.name).sort(), ptc ? ['run_code'] : webTools)
           if (ptc) {
             const prompt = textOfMessages(request.messages)
-            assert.match(prompt, /declare const tools/)
-            for (const name of webTools) assert.ok(prompt.includes(`${name}:`), `Missing SDK declaration for ${name}`)
+            if (prompt.includes('declare const tools')) {
+              for (const name of webTools) assert.ok(prompt.includes(`${name}:`), `Missing SDK declaration for ${name}`)
+            } else {
+              // DSH 0.4 gives each binding its own TypeScript signature.
+              const bindings = Array.from(prompt.matchAll(/^tools\.(\w+): \(args:/gm), match => match[1])
+              assert.deepEqual(bindings.sort(), webTools)
+            }
             assert.doesNotMatch(prompt, /global_distraction|interrupt_agent/)
           }
         } finally {
@@ -1372,6 +1377,76 @@ test('default compaction policy matches the official-style automatic guard', asy
     assert.equal(config.thresholdRatio, 0.9)
     assert.equal(config.headroomTokens, 16_384)
     assert.equal(config.retainTokens, 20_000)
+    if ('retainTail' in config) assert.equal(config.retainTail, true)
+    // DSH 0.4 reserves a quarter of the available headroom for estimation error.
+    if ('minSummaryTokens' in config) assert.ok(config.minSummaryTokens <= config.headroomTokens * 0.75)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('compaction respects per-model summary budgets and explicit retention settings', async () => {
+  const { ctx, cleanup } = await bootRuntime([])
+  try {
+    const fields = FreehandCompactionEngine.Config.dict
+    await ctx.plugin(FreehandCompactionEngine, {
+      retainRatio: 0.1,
+      ...(fields?.retainTail && { retainTail: false }),
+      modelPolicies: [
+        { provider: 'scripted', model: 'limited', maxTokens: 512 },
+        { provider: 'scripted', model: 'small', headroomTokens: 4096 },
+        { provider: 'scripted', model: 'custom', ...(fields?.minSummaryTokens && { minSummaryTokens: 2000 }) },
+      ],
+    }).await()
+    const config = ctx.compaction.config
+    assert.equal(config.retainRatio, 0.1)
+    assert.equal(config.retainTokens, undefined)
+    if (fields?.retainTail) assert.equal(config.retainTail, false)
+    if (fields?.minSummaryTokens) {
+      assert.deepEqual(config.modelPolicies.map(model => model.minSummaryTokens), [512, 3072, 2000])
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('default pressure guard summarizes older turns and keeps the latest turn verbatim', async () => {
+  const older = 'old evidence '.repeat(20_000)
+  const recent = 'recent evidence '.repeat(7_000)
+  const reply = text => ({ blocks: [{ type: 'text', text }] })
+  const { ctx, adapter, cleanup } = await bootRuntime([
+    () => reply('First pass complete.'),
+    () => reply('Second pass complete.'),
+    req => {
+      assert.equal(req.purpose, 'compaction')
+      assert.ok(textOfMessages(req.messages).includes(older))
+      return reply('First pass summarized.')
+    },
+    req => {
+      const text = textOfMessages(req.messages)
+      assert.ok(text.includes('First pass summarized.'))
+      assert.ok(!text.includes('old evidence'))
+      assert.ok(req.messages.some(message => message.role === 'user' && message.content[0]?.text === recent))
+      assert.ok(text.includes('Second pass complete.'))
+      return reply('Done.')
+    },
+  ])
+  try {
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('freehand-default-guard'),
+      agentOptions: { provider: 'scripted', model: 'mock-model' },
+    })
+    const turn = async text => {
+      handle.agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+      await handle.agent.whenIdle()
+      if (adapter.handlerError) throw adapter.handlerError
+    }
+    await turn(older)
+    await turn(recent)
+    await ctx.plugin(FreehandCompactionEngine).await()
+    await turn('Finish the investigation.')
+    assert.equal(adapter.requests.length, 4)
+    await handle.dispose()
   } finally {
     await cleanup()
   }
