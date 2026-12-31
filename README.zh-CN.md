@@ -4,25 +4,25 @@
 
 [![DSH 兼容性测试](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/MinTTT/dsh-freehand/actions/workflows/compatibility.yml)
 
-Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsoft FreeHand 的核心设计：模型通过 Shell 执行任务，并**自主管理工作记忆**，决定哪些历史记录需要保留、哪些可以压缩成笔记。[Microsoft FreeHand 项目](https://github.com/microsoft/FreeHand)
+Freehand 是 DeepSeek Harness（DSH）的可选插件包。它借鉴了 Microsoft FreeHand 的核心设计：模型通过 Shell 执行任务，并**通过上下文控制自主管理当前工作上下文**，决定哪些历史记录需要保留、哪些可以压缩成笔记。[Microsoft FreeHand 项目](https://github.com/microsoft/FreeHand)
 
 会话开始时，完整的工作历史都在上下文里。随着工作推进，由模型自己决定保留什么：把已完成且冗长的交互替换成自己写的简短笔记，并可随时回读原文。原文不会被删除，因为完整日志仍可按 `seq` 寻址——压缩节省的是上下文 token，而不是历史记录。
 
 ## 安装
 
-Freehand `0.3.1` 已在 DSH `0.2.2-rc.5`、`0.3.0-rc.5` 和 `0.4.0-rc.1` 上通过测试。
+Freehand `0.3.2` 已在 DSH `0.2.2-rc.5`、`0.3.0-rc.5` 和 `0.4.0-rc.1` 上通过测试。
 
 在 DSH 中打开 **插件 → 添加插件**，输入 `@minttttt/dsh-freehand`，选择安装并启用，然后新建会话，在预设选择器中选择 **Freehand**。如果之前安装了开发版 `@local/dsh-freehand`，请先停用旧包，再启用新包。两者都注册名为 `freehand` 的预设。
 
 要在**发现**页浏览 Freehand，请先在插件页启用**自定义插件索引**，再进入**发现 → 添加索引源**，填入[Freehand 索引地址](https://raw.githubusercontent.com/MinTTT/dsh-freehand/main/index.json)。
 
-在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.3.1` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
+在 npm 项目中，运行 `npm install @minttttt/dsh-freehand` 即可安装。也可运行 `npm install github:MinTTT/dsh-freehand#v0.3.2` 安装带版本标签的 GitHub 版本。要在 DSH 中使用预设，请通过插件页启用。[npm 软件包](https://www.npmjs.com/package/@minttttt/dsh-freehand)
 
 ## 功能
 
 安装插件包后，即可选用 **Freehand** Agent 预设（ID 为 `freehand`）。DSH 自带的 `standard`、`ptc`、`minimal` 和 `cordis` 预设仍可照常使用。
 
-1. **简短的系统提示词**。一个小型兼容 persona 分区适配器说明模型如何执行任务和管理工作记忆；关闭可选功能时仍保持完整提示词。
+1. **简短的系统提示词**。一个小型兼容 persona 分区适配器说明模型如何执行任务并通过上下文控制管理当前工作上下文；关闭可选功能时仍保持完整提示词。
 2. **一个 Shell 工具**。Windows 使用 `pwsh`（`@deepseek-ai/dsh-tool-pwsh`），POSIX 系统使用 `bash`（`@deepseek-ai/dsh-tool-bash`）。Shell 命令不会自动转为后台任务，预设也会屏蔽继承的全局工具。
 3. **一个 `context` 工具**。`@minttttt/dsh-freehand/context-control` 提供三种操作。
    - `context(action="list")` 列出当前上下文中的条目，显示事件序号 `seq`、角色或类型、预估 token 数、保护状态和内容预览，同时标出可完整替换的区间及当前上下文用量。
@@ -46,8 +46,10 @@ config:
 
 `additionalTools` 会在平台 Shell 和 `context` 的基础上扩展允许列表。这里填写的是模型可见的工具名，因此对应的 DSH 工具插件必须已经由宿主或本预设加载。这样暴露的工具仍是独立的 DSH 调用，每个结果都会作为单独的会话事件记录。
 
+原生 Freehand 的提示词面同样默认拒绝继承：即使启用了计划模式或目标，也不会继承普通全局插件的提示词分区。所选附加工具只提供工具定义与说明，不会同时引入提供方的提示词。Freehand 自身的 Shell 和已启用子智能体的指引会保留；此边界仅作用于原生 Freehand 及其子智能体，不影响其他预设或 Freehand PTC。
+
 Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成包含多个命令的 Shell 脚本，再由一次 Shell 调用执行它。DSH 工具属于进程内的结构化能力，Shell 脚本不会自动获得这些工具。需要批量调用结构化 DSH 工具时，应使用 DSH 的 PTC `run_code` 注册表。它只暴露一个程序入口，并在 TypeScript 程序中以 `tools.<name>(args)` 的形式提供选定工具。这是另一种执行模式，需要额外的 DSH 运行时组件。
-本仓库将这种模式作为独立的实验性 **Freehand PTC** 预设提供。宿主发布可选的 PTC 注册表时，该预设会自动出现在 DSH 预设选择器中。较旧的 DSH 宿主会保留普通 `Freehand` 预设，并跳过这个实验性条目。
+本仓库将这种模式作为独立的实验性 **Freehand PTC** 预设提供。它是原生 Freehand 中更侧重编程调用、能力更丰富的对应模式：上下文控制通过 `tools.context` 提供，并与其他 `tools.*` 绑定并存。PTC 保留动态生成的 SDK 和提供方指引，不采用原生 Freehand 的提示词隔离边界。宿主发布可选的 PTC 注册表时，该预设会自动出现在 DSH 预设选择器中。较旧的 DSH 宿主会保留普通 `Freehand` 预设，并跳过这个实验性条目。
 
 此时模型只会看到 `run_code`。例如，程序可以通过 `inspect(await tools.grep({ pattern: 'TODO', path: '.' }))` 在一次外层工具调用中运行选定的绑定。独立调用可根据 `maxParallelSubCalls` 并行，存在依赖关系的调用则使用 `await` 排序。每个嵌套调用仍会经过 DSH 的工具流水线和策略钩子。Freehand PTC 使用宿主提供的可选 PTC 注册表和 TypeScript 运行时。DSH 从 `0.2.3-alpha.3` 开始提供该注册表。
 
@@ -80,11 +82,11 @@ Microsoft FreeHand 的单工具模式使用 Shell 来批量执行。模型生成
 
 ## 实现方式
 
-**不需要让模型去编辑的新文件。** Freehand 没有引入任何笔记文件、暂存文件或旁路文件，Agent 也不会生成这类文件：笔记直接写进 DSH 本身就在维护的会话日志。这是有意为之——DSH 的既有设计已经提供了模型自主管理记忆所需的全部机制，再建一套平行存储只会增加复杂度而没有收益。
+**不需要让模型去编辑的新文件。** Freehand 没有引入任何笔记文件、暂存文件或旁路文件，Agent 也不会生成这类文件：笔记直接写进 DSH 本身就在维护的会话日志。这是有意为之——DSH 的既有设计已经提供了模型驱动上下文控制所需的全部机制，再建一套平行存储只会增加复杂度而没有收益。
 
 ### DSH 的既有设计为何已经够用
 
-Freehand 的记忆模型所依赖的原语，DSH 均已提供，因此本插件只需把它们暴露成一个工具：
+Freehand 的上下文控制模型所依赖的原语，DSH 均已提供，因此本插件只需把它们暴露成一个工具：
 
 | Freehand 的需求 | DSH 已提供 |
 |---|---|
@@ -93,7 +95,7 @@ Freehand 的记忆模型所依赖的原语，DSH 均已提供，因此本插件�
 | 保证日志一致的事务 | `compaction/start` → `compaction/summary` → `user/message` → `compaction/end` 协议，自带锁 |
 | 替换后仍能回读原文 | 基于完整日志的 `sessionQuery.readEvent()` 与 `traceEvent()` |
 | 可安全替换的边界 | `toolPairingBalancedBefore()` / `toolPairingBalancedAfter()` |
-| 让模型看到自身记忆压力 | `tokenMeter` 的计量与上下文压力 |
+| 让模型看到自身上下文压力 | `tokenMeter` 的计量与上下文压力 |
 
 因此本插件只是在既有服务之上叠加三块薄层：`context` 工具、继承 `BasicCompactionEngine` 的 `FreehandCompactionEngine`，以及一段 persona 提示词。它没有定义自己的存储格式，`lib/` 也完全没有引入 `fs`、`path` 或 `os`（只用了 `node:crypto` 生成压缩 ID）。
 
@@ -102,11 +104,11 @@ Freehand 的记忆模型所依赖的原语，DSH 均已提供，因此本插件�
 - **没有需要同步的两份状态。** 笔记与被它替换的事件在同一个同步 tick 内写入，不会各自漂移。
 - **没有需要清理的残留。** 没有旁路文件、没有命名约定、工作区里不会留下过期笔记，会话结束后也不会有孤儿文件。
 - **持久性直接继承。** 笔记与会话其余部分一样，能跨会话恢复、分叉并在 Web 界面展示，因为它就是普通的会话事件。
-- **工作区文件面保持干净。** 工作记忆只通过 `context` 编辑，不经过 Shell，因此记忆管理永远不会与任务本身争抢文件。
+- **工作区文件面保持干净。** 工作上下文只通过 `context` 编辑，不经过 Shell，因此上下文控制永远不会与任务本身争抢文件。
 
 ### 一次替换做了什么
 
-插件不做预先筛选。会话开始时工作上下文是完整的，模型逐字看到每一步。只有两种情况会让记忆变短，而且两者都不删除任何内容。
+插件不做预先筛选。会话开始时工作上下文是完整的，模型逐字看到每一步。只有两种情况会让工作上下文变短，而且两者都不删除任何内容。
 
 `context(replace)` 在同一个同步 tick 内追加四个事件：`compaction/start`、`compaction/summary`、带 `surfaceOp: { op: 'replace', startSeq, endSeq }` 的 `user/message`，最后是 `compaction/end`。笔记会存两份，面向不同的读取者：
 
@@ -133,6 +135,7 @@ Freehand 以原始消息的形式保留最近约 20,000 个 token。在 DSH 0.4 
 
 ## 保护机制与限制
 
+- 原生 Freehand 的提示词隔离覆盖普通的提供方分区。DSH 会在预设的组装过滤器之前捕获全局 `complete: true` 分区，因此这类宿主级完整提示词覆盖与原生 Freehand 不兼容，必须移除或限制在其他作用域。
 - 只有已完成且工具调用与结果完整配对的区间才能替换。`system/message`、`developer/message`、当前轮次中的用户请求以及正在执行的步骤均受保护。
 - 替换后的预估 token 数必须少于原区间，计算时也计入笔记的封装开销。若不满足条件，工具会拒绝替换，保留原有上下文。
 - 编辑较早的历史记录会让服务提供方的 KV 前缀缓存从第一条被替换的消息起失效。每一步都压缩一个小片段可能反而增加开销。在探索阶段产生大量冗余输出后，或在一个工作阶段结束时，集中压缩更有价值。
@@ -160,7 +163,7 @@ node --import ./test/dsh-loader.mjs --test ./test/freehand.test.mjs
 
 本项目是 Freehand 设计在 DeepSeek Harness 上的独立实现，参考了以下两个项目：
 
-- **[Microsoft FreeHand](https://github.com/microsoft/FreeHand)**（MIT，Microsoft）——本插件所实现的设计来源：只提供一个 Shell 工具和一段简短的 persona 提示词，由模型自己编辑工作记忆，并用计量器报告上下文、开销与耗时。本插件的压缩默认值（`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`）沿用其官方策略，以便两者行为可比。
+- **[Microsoft FreeHand](https://github.com/microsoft/FreeHand)**（MIT，Microsoft）——本插件所实现的设计来源：只提供一个 Shell 工具和一段简短的 persona 提示词，由模型自己编辑工作上下文，并用计量器报告上下文、开销与耗时。本插件的压缩默认值（`thresholdRatio: 0.9`、`headroomTokens: 16384`、`retainTokens: 20000`）沿用其官方策略，以便两者行为可比。
 - **DeepSeek Harness**（`@deepseek-ai/dsh-*`、`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`，MIT，DeepSeek）——本插件所接入的预设注册表、会话日志、压缩协议、工具服务与 token 计量器。
 
 本仓库未包含 FreeHand 的源代码，只重新实现了其设计。本项目与 Microsoft、DeepSeek 无隶属关系，未获其赞助或背书；“Freehand” 一词仅用于说明所遵循的设计。图标与 [`docs/`](./docs) 下的图示均为本项目原创。

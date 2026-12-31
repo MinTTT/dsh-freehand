@@ -894,6 +894,163 @@ function runCommand(ctx, agent, line) {
 
 const goalTools = ['create_goal', 'get_goal', 'update_goal']
 
+test('native Freehand excludes global plugin prompts without restricting PTC provider guidance', async () => {
+  const { ctx, adapter, cleanup, tmpDir } = await bootRuntime([
+    async req => {
+      const wire = textOfMessages(req.messages)
+      assert.doesNotMatch(wire, /FOREIGN_PLUGIN_PROMPT/)
+      assert.doesNotMatch(wire, /LATE_PLUGIN_PROMPT/)
+      assert.doesNotMatch(wire, /SELECTED_PROVIDER_PROMPT/)
+      assert.doesNotMatch(wire, /GLOBAL_PLAN_PROMPT/)
+      const names = req.tools.map(tool => tool.name)
+      assert.ok(names.includes('mcp__demo__search'))
+      assert.ok(!names.includes('global_distraction'))
+      return { blocks: [{ type: 'text', text: 'Done.' }] }
+    },
+    async req => {
+      const wire = textOfMessages(req.messages)
+      assert.doesNotMatch(wire, /FOREIGN_PLUGIN_PROMPT/)
+      assert.doesNotMatch(wire, /LATE_PLUGIN_PROMPT/)
+      assert.doesNotMatch(wire, /SELECTED_PROVIDER_PROMPT/)
+      assert.doesNotMatch(wire, /GLOBAL_PLAN_PROMPT/)
+      return { blocks: [{ type: 'text', text: 'Child ready.' }] }
+    },
+  ], { mountPresetRegistry: true, mountPtcRuntime: !!FreehandPtcPlugin })
+  try {
+    await ctx.plugin(GoalService).await()
+    await ctx.plugin(SubagentRuntime).await()
+    await ctx.plugin(SpawnInProcess).await()
+    registerMockTools(ctx, 'probe output')
+    ctx.tools.register(defineTool({
+      name: 'mcp__demo__search',
+      description: 'A selected provider tool.',
+      parameters: {},
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute() { return 'selected result' },
+    }))
+    ctx.systemPrompt.section({
+      name: 'test:foreign-policy',
+      order: 2950,
+      text: 'FOREIGN_PLUGIN_PROMPT',
+      replacement: 'CUSTOM_FOREIGN_REPLACEMENT',
+    })
+    for (const [name, text] of [
+      ['mcp:demo', 'SELECTED_PROVIDER_PROMPT'],
+      ['plan:policy', 'GLOBAL_PLAN_PROMPT'],
+    ]) {
+      ctx.systemPrompt.section({ name, order: 2950, text })
+    }
+    await ctx.plugin(AgentPresetPlugin, { id: 'standard', name: 'Standard', plugins: [] }).await()
+    const settings = await ctx.plugin(FreehandSettingsPlugin, {
+      id: 'freehand',
+      plugins: [],
+      additionalTools: ['mcp__demo__*'],
+      enablePlan: true,
+      enableGoal: true,
+      enableSubagents: true,
+    }).await()
+    if (FreehandPtcPlugin) await registerFreehandPtcPreset(ctx)
+    const native = await mountFreehandAgent(ctx, 'freehand', 'native-prompt-isolation')
+    const ptc = FreehandPtcPlugin && await mountFreehandAgent(ctx, 'freehand-ptc', 'ptc-prompt-isolation')
+    const other = await mountFreehandAgent(ctx, 'standard', 'standard-prompt-isolation')
+    try {
+      ctx.systemPrompt.section({ name: 'test:late-policy', order: 2951, text: 'LATE_PLUGIN_PROMPT' })
+      const sectionNames = async agent => (await ctx.systemPrompt.assemble({ scope: agent, agent })).sections.map(section => section.name)
+      const promptText = async agent => (await ctx.systemPrompt.assemble({ scope: agent, agent })).sections.map(section => section.text).join('\n')
+      const nativeNames = await sectionNames(native.agent)
+      assert.doesNotMatch(await promptText(native.agent), /FOREIGN_PLUGIN_PROMPT|LATE_PLUGIN_PROMPT|SELECTED_PROVIDER_PROMPT/)
+      assert.ok(nativeNames.includes('plan:policy'))
+      // DSH 0.2 exposes no plan:status section; newer runtimes do.
+      if ((await sectionNames(other.agent)).includes('plan:status')) assert.ok(nativeNames.includes('plan:status'))
+      assert.ok(nativeNames.includes('tool:goal'))
+      // Enabled core capabilities keep their own guidance: the persona, the
+      // platform shell, and delegation. Only foreign providers are filtered.
+      assert.match(await promptText(native.agent), /Freehand agent/)
+      const shellSection = process.platform === 'win32' ? 'tool:pwsh' : 'tool:bash'
+      assert.ok(nativeNames.includes(shellSection))
+      assert.match(await promptText(native.agent), /exit code/)
+      assert.ok(nativeNames.includes('tool:subagent'))
+      const nativePrompt = await promptText(native.agent)
+      assert.match(nativePrompt, /delegations/)
+      if (ptc) {
+        const ptcNames = await sectionNames(ptc.agent)
+        assert.ok(ptcNames.includes('test:foreign-policy'))
+        assert.ok(ptcNames.includes('test:late-policy'))
+        assert.ok(ptcNames.includes('mcp:demo'))
+      }
+      const otherNames = await sectionNames(other.agent)
+      assert.ok(otherNames.includes('test:foreign-policy'))
+      assert.ok(otherNames.includes('test:late-policy'))
+      assert.ok(otherNames.includes('mcp:demo'))
+
+      // Admit the foreign text in Standard without starting a turn, then
+      // verify the native transition cannot leak its custom replacement.
+      const admitted = await ctx.systemPrompt.assemble({
+        scope: other.agent, agent: other.agent, session: other.agent.session,
+      })
+      // DSH 0.2 renders each prompt per request and exposes no durable admission.
+      const hasAdmission = typeof admitted.systemUpdates === 'function'
+      if (hasAdmission) {
+        for (const { message, intent } of admitted.systemUpdates(false)) {
+          other.agent.session.append('system/message', { turn: 1, step: 1, message }, intent)
+        }
+      }
+      await ctx.agentPresets.select(other.agent, 'freehand')
+      assert.doesNotMatch(await promptText(other.agent), /FOREIGN_PLUGIN_PROMPT|LATE_PLUGIN_PROMPT|SELECTED_PROVIDER_PROMPT/)
+      if (hasAdmission) {
+        const transitioned = await ctx.systemPrompt.assemble({
+          scope: other.agent, agent: other.agent, session: other.agent.session,
+        })
+        const updates = transitioned.systemUpdates(false)
+        const updateText = updates.map(write => textOfMessages([write.message])).join('\n')
+        assert.doesNotMatch(updateText, /FOREIGN_PLUGIN_PROMPT|CUSTOM_FOREIGN_REPLACEMENT/)
+        const foreignUpdate = updates.flatMap(write => write.message.source.sections ?? [])
+          .find(section => section.name === 'test:foreign-policy')
+        assert.ok(foreignUpdate)
+        assert.match(updateText, /An earlier inherited instruction no longer applies\./)
+        assert.ok(Array.isArray(foreignUpdate.noticeIndex))
+      }
+      await ctx.agentPresets.select(other.agent, 'standard')
+      const restoredNames = await sectionNames(other.agent)
+      assert.ok(restoredNames.includes('test:foreign-policy'))
+      assert.ok(restoredNames.includes('test:late-policy'))
+      assert.ok(restoredNames.includes('mcp:demo'))
+
+      // A global core-named section must not leak when the corresponding
+      // native feature is disabled but another feature keeps complete=false.
+      await saveSwitches(settings, { enablePlan: false })
+      assert.doesNotMatch(await promptText(native.agent), /GLOBAL_PLAN_PROMPT/)
+      if (ptc) assert.match(await promptText(ptc.agent), /GLOBAL_PLAN_PROMPT/)
+
+      native.agent.followup(createUserMessage({
+        content: [{ type: 'text', text: 'Check the native prompt surface.' }],
+        source: { kind: 'user' },
+      }))
+      await native.agent.whenIdle()
+      if (adapter.handlerError) throw adapter.handlerError
+      assert.equal(adapter.requests.length, 1)
+
+      const child = await ctx.subagents.startActivation({
+        parent: native.agent, provider: 'spawn', cwd: tmpDir, delivery: 'caller',
+        prompt: [{ type: 'text', text: 'Check the delegated prompt surface.' }],
+        label: 'Check child prompt isolation', signal: AbortSignal.timeout(15_000),
+      })
+      try {
+        const result = await child.result
+        assert.equal(result.stopReason, 'completed', result.diagnostic)
+        assert.equal(adapter.requests.length, 2)
+      } finally {
+        await child.dispose()
+      }
+    } finally {
+      await other.dispose()
+      await ptc?.dispose()
+      await native.dispose()
+    }
+  } finally {
+    await cleanup()
+  }
+})
 test('plan and goal switches independently update live native and PTC sessions, leaving other presets alone', async () => {
   const { ctx, cleanup } = await bootRuntime([], { mountPresetRegistry: true, mountPtcRuntime: !!FreehandPtcPlugin })
   try {
